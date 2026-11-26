@@ -1,5 +1,36 @@
 @import "tailwindcss";
 
+/*
+ * Tokens da marca (vindos do WIP de 17/05 + bronze, a cor mais usada da v1).
+ * A v1 ainda usa hex solto; telas novas usam só estes tokens
+ * (ex.: bg-surface-2, text-gold, border-bronze/30, font-display).
+ */
+@theme {
+  /* Marca */
+  --color-gold: #d4a853;
+  --color-gold-bright: #f0d070;
+  --color-gold-dim: #a86d20;
+  --color-gold-dark: #a67b25;
+  --color-bronze: #cd7f32;
+
+  /* Superfícies, da mais funda pra mais alta */
+  --color-surface-0: #080810;
+  --color-surface-1: #0e0f22;
+  --color-surface-2: #16213e;
+  --color-surface-3: #1a1a2e;
+  --color-surface-4: #252545;
+
+  /* Texto */
+  --color-cream: #fffff0;
+
+  /* Acentos por família de exercício */
+  --color-rhythm: #10b981;
+  --color-reading: #8b5cf6;
+
+  /* Tipografia */
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+}
+
 /* Base theme */
 html,
 body {
