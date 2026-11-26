@@ -54,4 +54,22 @@ export default tseslint.config(
     files: LEGACY_V1,
     rules: Object.fromEntries(reactCompilerRules.map((rule) => [rule, "warn"])),
   },
+  {
+    // O núcleo é TS puro: sem DOM, sem React, sem áudio, sem renderização.
+    // É isso que deixa ele testável em node e reaproveitável em qualquer tela.
+    files: ["src/core/**/*.ts"],
+    ignores: ["src/core/**/*.test.ts"],
+    languageOptions: { globals: {} },
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: ["react", "react-dom", "tone", "vexflow"].map((name) => ({
+            name,
+            message: "src/core não pode depender de UI, áudio ou renderização.",
+          })),
+        },
+      ],
+    },
+  },
 );
