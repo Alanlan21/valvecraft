@@ -124,10 +124,9 @@ export function StaffDisplay({
           windowListener as EventListener,
         );
       }
-      try {
-        // destroy renderer if available
-        (rendererRef as any)?.destroy?.();
-      } catch {}
+      // VexFlow 4 não garante destroy(); chama só se existir.
+      const disposable = rendererRef as { destroy?: () => void } | null;
+      disposable?.destroy?.();
     };
   }, [note, stableId]);
 

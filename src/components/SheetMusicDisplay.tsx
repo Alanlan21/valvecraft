@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { useEffect, useLayoutEffect, useRef, useId, useMemo } from "react";
 import * as VF from "vexflow";
 import type {
