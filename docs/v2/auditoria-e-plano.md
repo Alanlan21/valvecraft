@@ -4,6 +4,32 @@
 > **Escopo:** conceitos, arquitetura, pedagogia e game design. Visual fica no nível de direção: a identidade (dourado, superfícies escuras, logo das válvulas) já existe e é mantida.
 > **Natureza:** é um plano. Nada aqui foi executado na `main`.
 
+## Status
+
+**26/11/2026 · Fases 0 e 1 concluídas** no branch `v2` (local, worktree `E:\Workspaces VScode\Valvecraft-v2`; ainda não publicado no GitHub).
+
+| Fase | Situação | Commits |
+|---|---|---|
+| 0 · Fundação | feita | `cbf1b77` toolchain + Vitest · `0a55edb` CI · `3d8239d` tokens · `e72642b` este plano |
+| 1 · Núcleo musical | feita | `599697c` núcleo + testes · `461d3ff` guarda de pureza · `544b27d` núcleo plugado na v1 |
+| 2 · Motor | próxima | |
+
+Decidido na execução:
+
+- **Toolchain:** Vite 8 (Rolldown: `manualChunks` em objeto virou `codeSplitting.groups`); TS 6.0 compilou a v1 sem mudança; ESLint 10 + react-hooks 7, com as regras do React Compiler valendo cheio no código novo e como aviso nos arquivos da v1.
+- **Pureza do núcleo:** `tsconfig.core.json` sem lib DOM e `no-restricted-imports` (react, react-dom, tone, vexflow) em `src/core`.
+- **Alternativos aceitos:** 3 no lugar de 1-2 (Lá3, Mi4, Lá4, Dó#5, Lá5), Ré5 1-3, Mib5 2-3, Mi5 1-2 ou 3, Sol5 1-3. Todo dedilhado da tabela é conferido contra a série harmônica quando o módulo carrega.
+- **Dica de slide derivada** (combinações com 1 e 3): cobre tudo que a v1 exigia, mais Fá#3/Solb3.
+- **Corte mínimo aplicado na v1 do branch:** Quiz e Ritmo usam `acceptsValves`. A3 está resolvido no `v2`; a `main` continua igual.
+- **Testes:** 56 (52 do núcleo, incluindo paridade com o código real da v1, e 4 da ponte). Mutação de dado confirmada: dedilhado impossível quebra no carregamento; dedilhado possível mas diferente da v1 quebra a paridade.
+- **Verificado no PC do Alan** (Windows, Node 22.17): `npm run check` e `npm run build` verdes.
+
+Pendências conhecidas:
+
+- 14 avisos de lint em arquivos da v1 (somem com ela).
+- Bundle: 545 kB de app + 980 kB de VexFlow. Resolver na Fase 3 (VexFlow 5 + carregamento sob demanda).
+- Ambiente local com `omit=dev` e `NODE_ENV=production` globais no npm: os comandos e o CI usam `npm ci --include=dev`.
+
 ## Resumo
 
 - **Defeito de maior valor: o Modo Ritmo não mede ritmo.** O juiz recompensa *estado* (válvulas seguradas), não *ataque*. Segurar o dedilhado antes da janela vale "Perfeito", notas repetidas saem de graça e a duração nunca é avaliada. E o repertório não tem colcheia, pausa, ponto ou ligadura: Parabéns e Amazing Grace (valsas em 3/4) estão como semínimas em 4/4, e Twinkle troca as mínimas por notas repetidas.
