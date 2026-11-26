@@ -7,6 +7,7 @@ import type {
   HitJudgment,
 } from "../types/sheet";
 import { fingeringMap } from "../data/fingeringMap";
+import { fingeringMatchesNote } from "../utils/fingering";
 
 export const TIMING_WINDOWS_VALUES = {
   // Janela de acerto mais generosa para priorizar treino educativo.
@@ -39,14 +40,6 @@ function getExpectedFingering(note: SheetNote): Fingering | null {
   return fingeringMap[note.pitch.id] ?? null;
 }
 
-function fingeringsMatch(a: Fingering, b: Fingering): boolean {
-  return (
-    a.valves[0] === b.valves[0] &&
-    a.valves[1] === b.valves[1] &&
-    a.valves[2] === b.valves[2] &&
-    a.slide === b.slide
-  );
-}
 
 function getJudgment(timingOffset: number): HitJudgment {
   return Math.abs(timingOffset) <= TIMING_WINDOWS_VALUES.good
@@ -92,7 +85,11 @@ export function useHitDetection({
         offset >= -TIMING_WINDOWS_VALUES.good &&
         offset <= TIMING_WINDOWS_VALUES.good
       ) {
-        if (currentFingering && fingeringsMatch(currentFingering, expected)) {
+        // Regra única do núcleo: principal ou alternativo, slide não conta.
+        if (
+          currentFingering &&
+          fingeringMatchesNote(currentFingering, note.pitch.id)
+        ) {
           const judgment = getJudgment(offset);
           if (judgment !== "miss") {
             const result: NoteHitResult = {

@@ -150,8 +150,9 @@ export function RhythmModeScreen({
     };
   }, [openBindingCode]);
 
-  const anyValvePressed =
-    currentInput.valves.some((v) => v) || currentInput.slide;
+  // Slide sozinho não é "tocar": como ele não conta mais pro dedilhado,
+  // segurar só o Shift viraria nota aberta sem querer.
+  const anyValvePressed = currentInput.valves.some((v) => v);
   const EMPTY_FINGERING: Fingering = {
     valves: [false, false, false],
     slide: false,

@@ -240,15 +240,9 @@ export function GameScreen({
           <TouchValveControls
             currentInput={currentInput}
             onValveChange={setValve}
-            onSubmit={() => {
-              // Auto-fill slide based on the expected fingering for the current
-              // note — the player has no way to control the slide on touch.
-              const expectedSlide =
-                currentNote != null
-                  ? (fingeringMap[currentNote.id]?.slide ?? false)
-                  : false;
-              handleSubmit({ ...currentInput, slide: expectedSlide });
-            }}
+            // Slide não faz mais parte do dedilhado correto (ver
+            // utils/fingering.ts), então o toque não precisa preenchê-lo.
+            onSubmit={() => handleSubmit(currentInput)}
             disabled={!gameActive || gameOver || !!lastResult}
           />
         </div>

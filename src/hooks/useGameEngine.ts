@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Note, Fingering, GameMode, AnswerResult } from "../types";
 import { fingeringMap } from "../data/fingeringMap";
+import { fingeringMatchesNote } from "../utils/fingering";
 import {
   getNotesForMode,
   getRandomNote,
@@ -155,11 +156,8 @@ export function useGameEngine() {
 
         if (!expected) return prev;
 
-        const correct =
-          given.valves[0] === expected.valves[0] &&
-          given.valves[1] === expected.valves[1] &&
-          given.valves[2] === expected.valves[2] &&
-          given.slide === expected.slide;
+        // Regra única do núcleo: principal ou alternativo, slide não conta.
+        const correct = fingeringMatchesNote(given, prev.currentNote.id);
 
         const quality = correct ? classifyAnswerQuality(timeMs) : "ok";
         const elapsedRunMs = performance.now() - runStartAt.current;
