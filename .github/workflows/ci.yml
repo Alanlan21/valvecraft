@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # --include=dev: garante as devDependencies mesmo se o ambiente
+      # tiver NODE_ENV=production ou omit=dev configurado.
+      - run: npm ci --include=dev
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
