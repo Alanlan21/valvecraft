@@ -1,4 +1,5 @@
 /** Tela inicial: escolher a peça. */
+import { useEffect } from "react";
 import { Link } from "react-router";
 import { chartOf, playNotes, SONGS } from "../core/chart";
 import { defaultSpelling, noteName } from "../core/music";
@@ -8,6 +9,12 @@ import { LevelValves, ValvesMark } from "./ui";
 export function Library() {
   const bests = useStore((s) => s.bests);
   const nomenclature = useStore((s) => s.nomenclature);
+
+  // Adianta o download da tela de jogo enquanto a pessoa escolhe a peça.
+  useEffect(() => {
+    const id = setTimeout(() => void import("./Play"), 400);
+    return () => clearTimeout(id);
+  }, []);
 
   return (
     <div className="mx-auto max-w-4xl px-6 pb-20 pt-10 sm:px-10">
