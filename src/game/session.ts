@@ -128,6 +128,7 @@ export class GameSession {
     audio.noteOff();
     this.stopLoop();
     this.reset();
+    this.field.clearFeedback();
     // Sem áudio liberado, o relógio vira o da página e não há metrônomo.
     this.clock = new AudioClock(sound ? audio.context : null, this.options.latencyMs);
     this.clock.start(-this.tl.toMs(this.countInBeats));
@@ -159,6 +160,19 @@ export class GameSession {
     this.metronome?.start();
     this.setPhase(this.clock.nowMs() < 0 ? "countin" : "playing");
     this.loop();
+  }
+
+  /** Volta pro ensaio: para tudo e deixa a peça no começo, pronta pra tocar. */
+  stop(): void {
+    this.stopLoop();
+    this.metronome?.stop();
+    this.metronome = null;
+    audio.noteOff();
+    this.clock = null;
+    this.reset();
+    this.field.clearFeedback();
+    this.staff.scrollTo(0);
+    this.setPhase("ready");
   }
 
   dispose(): void {

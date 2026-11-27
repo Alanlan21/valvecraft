@@ -84,3 +84,37 @@ export function softDotTexture(radius: number, resolution: number): Texture {
   ctx.fillRect(0, 0, size, size);
   return Texture.from(canvas);
 }
+
+/**
+ * Luz de palco: um disco branco que some suave até a borda. Vai pintado pela
+ * cor da nota (tint) e somado ao fundo (blend add), então só clareia.
+ */
+export function stageLightTexture(): Texture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.35, "rgba(255,255,255,0.55)");
+  g.addColorStop(0.7, "rgba(255,255,255,0.15)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  return Texture.from(canvas);
+}
+
+/** Degradê vertical da cor do fundo pro transparente (topo da pista). */
+export function topFadeTexture(color: number): Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 4;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  const [r, g, b] = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+  const gradient = ctx.createLinearGradient(0, 0, 0, 128);
+  gradient.addColorStop(0, `rgba(${r},${g},${b},1)`);
+  gradient.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 4, 128);
+  return Texture.from(canvas);
+}

@@ -57,6 +57,10 @@ export class StaffView {
   private elements = new Map<number, SVGElement>();
   private current = -1;
   private events: readonly ChartEvent[] = [];
+  /** Largura visível, lida só quando muda: ler clientWidth a cada quadro força layout. */
+  private width: number;
+  private lastBeat = 0;
+  private readonly resizeObserver: ResizeObserver;
 
   /**
    * @param viewport elemento com overflow escondido (largura visível)
@@ -64,10 +68,22 @@ export class StaffView {
    * @param playheadRatio onde fica o playhead (fração da largura visível)
    */
   constructor(
-    private readonly viewport: HTMLElement,
+    viewport: HTMLElement,
     private readonly strip: HTMLElement,
     private readonly playheadRatio = 0.28,
-  ) {}
+  ) {
+    this.width = viewport.clientWidth;
+    this.resizeObserver = new ResizeObserver(() => {
+      this.width = viewport.clientWidth;
+      this.scrollTo(this.lastBeat);
+    });
+    this.resizeObserver.observe(viewport);
+  }
+
+  /** Solta o observador (a pauta é recriada quando um ajuste muda). */
+  dispose(): void {
+    this.resizeObserver.disconnect();
+  }
 
   render(chart: Chart, options: StaffOptions): void {
     this.strip.innerHTML = "";
@@ -164,24 +180,22 @@ export class StaffView {
     const a = this.anchors;
     if (a.length === 0) return 0;
     if (beat <= a[0].beat) return a[0].x + (beat - a[0].beat) * PX_PER_BEAT;
-    for (let i = 1; i < a.length; i++) {
-      if (beat <= a[i].beat) {
-        const k = (beat - a[i - 1].beat) / (a[i].beat - a[i - 1].beat || 1);
-        return a[i - 1].x + k * (a[i].x - a[i - 1].x);
-      }
-    }
-    return a[a.length - 1].x;
+    if (beat >= a[a.length - 1].beat) return a[a.length - 1].x;
+    // Busca binária: peças longas têm centenas de âncoras e isto roda a cada quadro.
+    const i = lastAtOrBefore(a.length, (k) => a[k].beat, beat);
+    const k = (beat - a[i].beat) / (a[i + 1].beat - a[i].beat || 1);
+    return a[i].x + k * (a[i + 1].x - a[i].x);
   }
 
   scrollTo(beat: Beats): void {
-    const playheadX = this.viewport.clientWidth * this.playheadRatio;
+    this.lastBeat = beat;
+    const playheadX = this.width * this.playheadRatio;
     this.strip.style.transform = `translate3d(${(playheadX - this.xAt(beat)).toFixed(1)}px, 0, 0)`;
 
     // Destaca a nota que está soando no playhead.
-    let now = -1;
-    this.events.forEach((event, i) => {
-      if (event.kind === "note" && beat >= event.start && beat < event.start + event.duration) now = i;
-    });
+    const e = this.events;
+    const i = e.length > 0 && beat >= e[0].start ? lastAtOrBefore(e.length, (k) => e[k].start, beat) : -1;
+    const now = i >= 0 && e[i].kind === "note" && beat < e[i].start + e[i].duration ? i : -1;
     if (now !== this.current) {
       this.elements.get(this.current)?.classList.remove("is-now");
       this.elements.get(now)?.classList.add("is-now");
@@ -201,4 +215,16 @@ export class StaffView {
   clearMarks(): void {
     this.elements.forEach((el) => el.classList.remove("is-hit", "is-miss", "is-now"));
   }
+}
+
+/** Maior índice i (0..n-1) com valueAt(i) <= target; valores em ordem crescente e valueAt(0) <= target. */
+function lastAtOrBefore(n: number, valueAt: (i: number) => number, target: number): number {
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (valueAt(mid) <= target) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
 }

@@ -14,7 +14,7 @@ import { Application, BlurFilter, Container, Graphics, Sprite, Text, Texture } f
 import { DEFAULT_WINDOWS, type Judgment } from "../core/engine";
 import { isPressed, type ValveNumber, type Valves } from "../core/music";
 import { JUDGMENT_COLORS, JUDGMENT_LABELS, PARTIAL_COLORS, UI, lighten } from "./palette";
-import { pearlCapTexture, softDotTexture } from "./textures";
+import { pearlCapTexture, softDotTexture, stageLightTexture, topFadeTexture } from "./textures";
 
 export interface FieldNote {
   readonly id: number;
@@ -67,7 +67,9 @@ interface Layout {
 }
 
 function computeLayout(w: number, h: number): Layout {
-  const laneW = Math.round(Math.min(64, w * 0.15));
+  // A pista é o palco: cresce com a tela até 84 px por válvula, sem passar
+  // de uma fração da altura (senão as tampas engolem o espaço das notas).
+  const laneW = Math.round(Math.max(40, Math.min(84, w * 0.15, h * 0.13)));
   const gap = Math.round(laneW * 0.62);
   const total = laneW * 3 + gap * 2;
   const left = Math.round((w - total) / 2);
@@ -134,6 +136,16 @@ export class Playfield {
   private meterTicks: MeterTick[] = [];
   private meterMean = 0;
   private resizeObserver: ResizeObserver;
+  /** Luz de palco atrás da pista: pulsa no tempo, na cor do parcial da nota. */
+  private readonly light: Sprite;
+  private lightTint: [number, number, number] = rgb(UI.brass);
+  private beatIndex = 0;
+  private firstVisible = 0;
+  private lastNow = -Infinity;
+  /** Clarão vermelho nas pistas depois de um erro (1 = acabou de errar). */
+  private errorFlash = 0;
+  private readonly topFade: Sprite;
+  private readonly calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
   private constructor(
     private readonly app: Application,
@@ -144,11 +156,16 @@ export class Playfield {
     this.dot = softDotTexture(24, 2);
 
     const glowLayer = new Container();
-    glowLayer.filters = [new BlurFilter({ strength: 12, quality: 3, blendMode: "add" })];
+    // Brilho desfocado em meia resolução: é desfoque, ninguém vê a diferença,
+    // e custa um quarto dos pixels (o filtro era o mais caro do quadro).
+    glowLayer.filters = [new BlurFilter({ strength: 12, quality: 3, blendMode: "add", resolution: 0.5 })];
     glowLayer.addChild(this.glow);
     this.fx.blendMode = "add";
 
-    app.stage.addChild(this.under, glowLayer, this.body, this.over);
+    this.light = new Sprite(stageLightTexture());
+    this.light.anchor.set(0.5);
+    this.light.blendMode = "add";
+    app.stage.addChild(this.light, this.under, glowLayer, this.body, this.over);
     for (let i = 0; i < 3; i++) {
       const cap = new Sprite();
       cap.anchor.set(0.5);
@@ -159,6 +176,9 @@ export class Playfield {
       this.capLabels.push(label);
     }
     app.stage.addChild(this.fx);
+    // As notas nascem do escuro: degradê da cor do fundo no topo da pista.
+    this.topFade = new Sprite(topFadeTexture(UI.night));
+    app.stage.addChild(this.topFade);
 
     for (let i = 0; i < 8; i++) {
       const t = this.text("", 11, UI.muted, "500");
@@ -188,10 +208,13 @@ export class Playfield {
   static async create(host: HTMLElement, keyLabels: readonly string[]): Promise<Playfield> {
     await document.fonts.ready;
     const app = new Application();
+    // Canvas opaco, no fundo do palco: compor um canvas transparente (e com
+    // máscara CSS) por cima da página custa caro em GPU fraca, e a pista agora
+    // ocupa a largura toda.
     await app.init({
       width: host.clientWidth || 440,
       height: host.clientHeight || 640,
-      backgroundAlpha: 0,
+      background: UI.night,
       antialias: true,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
@@ -210,8 +233,19 @@ export class Playfield {
     this.notes = notes;
     this.beats = beats;
     this.msPerBeat = msPerBeat;
+    this.beatIndex = 0;
+    this.firstVisible = 0;
+    this.clearFeedback();
+  }
+
+  /** Começo de rodada: some o rastro da anterior (medidor, texto, partículas). */
+  clearFeedback(): void {
     this.meterTicks = [];
     this.meterMean = 0;
+    this.popupAt = -Infinity;
+    this.errorFlash = 0;
+    for (const p of this.particles) p.sprite.destroy();
+    this.particles = [];
   }
 
   setFrameSource(source: () => FieldFrame | null): void {
@@ -238,6 +272,8 @@ export class Playfield {
       if (this.meterTicks.length > METER_TICKS) this.meterTicks.shift();
       this.meterMean = this.meterMean * 0.75 + offsetMs * 0.25;
     }
+
+    if (judgment === "miss" || judgment === "wrong") this.errorFlash = 1;
 
     if (judgment === "perfect" || judgment === "great" || judgment === "good") {
       const xs = valves === 0 ? [this.layout.cx - this.layout.laneW, this.layout.cx, this.layout.cx + this.layout.laneW] : this.capXsFor(valves);
@@ -301,6 +337,12 @@ export class Playfield {
     this.popup.position.set(L.cx, L.hitY - 118);
     this.popupDetail.position.set(L.cx, L.hitY - 90);
     this.countText.position.set(L.cx, L.hitY * 0.42);
+    this.topFade.position.set(0, -1);
+    this.topFade.width = L.w;
+    this.topFade.height = Math.min(130, L.hitY * 0.24);
+    this.light.position.set(L.cx, L.hitY * 0.6);
+    this.light.width = Math.min(L.w * 1.05, 1300);
+    this.light.height = L.hitY * 1.7;
   }
 
   private burst(x: number, y: number, color: number, count: number): void {
@@ -323,7 +365,9 @@ export class Playfield {
     this.glow.clear();
     this.body.clear();
     this.over.clear();
+    this.errorFlash *= Math.exp(-dt / 160);
     this.drawLanes();
+    this.drawLight(frame ?? null, dt);
     if (frame) {
       this.drawGrid(frame.songMs);
       this.drawNotes(frame);
@@ -345,7 +389,36 @@ export class Playfield {
     const L = this.layout;
     for (const x of L.laneX) {
       this.under.roundRect(x, -12, L.laneW, L.hitY + 12, 12).fill({ color: UI.lane, alpha: 0.5 });
+      if (this.errorFlash > 0.02) {
+        this.under.roundRect(x, -12, L.laneW, L.hitY + 12, 12).fill({ color: JUDGMENT_COLORS.miss, alpha: this.errorFlash * 0.16 });
+      }
     }
+  }
+
+  /**
+   * Luz de palco: acende em cada tempo e apaga até o próximo (mais forte no
+   * tempo 1), na cor do parcial da nota que está soando ou vem a seguir.
+   * Com "reduzir movimento" ligado no sistema, fica acesa e parada.
+   */
+  private drawLight(frame: FieldFrame | null, dt: number): void {
+    let pulse = 0;
+    if (frame && !this.calm && this.beats.length > 0) {
+      const now = frame.songMs;
+      if (this.beats[this.beatIndex]?.ms > now) this.beatIndex = 0;
+      while (this.beatIndex + 1 < this.beats.length && this.beats[this.beatIndex + 1].ms <= now) this.beatIndex++;
+      const beat = this.beats[this.beatIndex];
+      if (beat.ms <= now) {
+        const phase = Math.min(1, (now - beat.ms) / this.msPerBeat);
+        pulse = (1 - phase) ** 2.5 * (beat.downbeat ? 1 : 0.55);
+      }
+    }
+
+    const held = frame?.heldNoteId != null ? this.notes[frame.heldNoteId] : null;
+    const target = rgb(PARTIAL_COLORS[(held ?? frame?.nextNote)?.partial ?? -1] ?? UI.brass);
+    const k = 1 - Math.exp(-dt / 220);
+    this.lightTint = this.lightTint.map((c, i) => c + (target[i] - c) * k) as [number, number, number];
+    this.light.tint = (Math.round(this.lightTint[0]) << 16) | (Math.round(this.lightTint[1]) << 8) | Math.round(this.lightTint[2]);
+    this.light.alpha = this.calm ? 0.18 : 0.13 + 0.24 * pulse;
   }
 
   private yOf(ms: number, now: number): number {
@@ -380,7 +453,18 @@ export class Playfield {
   private drawNotes(frame: FieldFrame): void {
     const L = this.layout;
     const now = frame.songMs;
-    for (const note of this.notes) {
+    // Pula as notas que já passaram (peça longa: não percorrer todas a cada quadro).
+    // Tempo voltando (recomeço, pausa que volta um compasso) recomeça a busca.
+    if (now < this.lastNow) this.firstVisible = 0;
+    this.lastNow = now;
+    while (
+      this.firstVisible < this.notes.length &&
+      this.notes[this.firstVisible].startMs + this.notes[this.firstVisible].durationMs < now - 600
+    ) {
+      this.firstVisible++;
+    }
+    for (let i = this.firstVisible; i < this.notes.length; i++) {
+      const note = this.notes[i];
       if (note.startMs - now > LOOKAHEAD_MS + 200) break;
       const status = frame.statusOf(note.id);
       const held = frame.heldNoteId === note.id;
@@ -545,4 +629,8 @@ export class Playfield {
       return true;
     });
   }
+}
+
+function rgb(color: number): [number, number, number] {
+  return [(color >> 16) & 255, (color >> 8) & 255, color & 255];
 }
