@@ -88,7 +88,7 @@ function PlayScreen({ song }: { song: Song }) {
     const staff = new StaffView(staffViewport.current!, staffStrip.current!);
     staff.render(chart, { names: showNames, nomenclature });
     const session = new GameSession(
-      song,
+      chart,
       { instrument: INSTRUMENTS[instrument], speed, metronome, autoArticulation, latencyMs },
       field,
       staff,

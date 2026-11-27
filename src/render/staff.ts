@@ -36,8 +36,12 @@ const DURATIONS: ReadonlyArray<[Beats, string, number]> = [
 ];
 
 function vexDuration(beats: Beats): { duration: string; dots: number } {
-  const found = DURATIONS.find(([b]) => Math.abs(b - beats) < 1e-9);
-  if (!found) throw new Error(`Duração sem desenho: ${beats}`);
+  // Sem figura exata (tercina, 32ª, pausa de 5/4 inteiro): a mais próxima por
+  // baixo. A posição na pauta segue o tempo real; só o desenho é aproximado.
+  const found =
+    DURATIONS.find(([b]) => Math.abs(b - beats) < 1e-9) ??
+    DURATIONS.find(([b]) => b <= beats + 1e-9) ??
+    DURATIONS[DURATIONS.length - 1];
   return { duration: found[1], dots: found[2] };
 }
 
@@ -101,10 +105,16 @@ export class StaffView {
     const staveNotes = new Map<number, StaveNote>();
     let x = 8;
 
+    // Eventos agrupados por compasso uma vez só (peça longa: centenas de compassos).
+    const byMeasure = new Map<number, Array<readonly [ChartEvent, number]>>();
+    chart.events.forEach((e, i) => {
+      const list = byMeasure.get(e.measure) ?? [];
+      list.push([e, i]);
+      byMeasure.set(e.measure, list);
+    });
+
     chart.measures.forEach((measure, mIndex) => {
-      const indexes = chart.events
-        .map((e, i) => [e, i] as const)
-        .filter(([e]) => e.measure === mIndex);
+      const indexes = byMeasure.get(mIndex) ?? [];
 
       const stave = new Stave(x, STAFF_Y, 100);
       if (mIndex === 0) stave.addClef("treble").addKeySignature(chart.key.name).addTimeSignature(timeSpec);

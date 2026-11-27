@@ -9,7 +9,7 @@
 import { audio } from "../audio/engine";
 import { AudioClock } from "../audio/clock";
 import { Metronome, type ClickPlan } from "../audio/metronome";
-import { chartOf, measureLength, playNotes, type Chart, type PlayNote, type Song } from "../core/chart";
+import { measureLength, playNotes, type Chart, type PlayNote } from "../core/chart";
 import {
   DEFAULT_WINDOWS,
   InputMachine,
@@ -75,13 +75,13 @@ export class GameSession {
   private phaseValue: SessionPhase = "ready";
 
   constructor(
-    song: Song,
+    chart: Chart,
     private readonly options: SessionOptions,
     private readonly field: Playfield,
     private readonly staff: StaffView,
     private readonly callbacks: SessionCallbacks,
   ) {
-    this.chart = chartOf(song);
+    this.chart = chart;
     this.tl = timeline(this.chart.bpm, options.speed);
     this.notes = playNotes(this.chart);
     this.fieldNotes = timedNotes(this.notes, this.tl).map((t, i) => {
@@ -357,15 +357,23 @@ export class GameSession {
   private buildBeats(): FieldBeat[] {
     const bar = measureLength(this.chart.meter);
     const beats: FieldBeat[] = [];
-    for (let b = -this.countInBeats; b <= this.chart.totalBeats; b++) {
+    // Pré-contagem: grade regular antes do zero, alinhada pra anacruse cair no tempo certo.
+    for (let b = -this.countInBeats; b < 0; b++) {
       const fromGrid = b - this.chart.pickup;
-      const downbeat = ((fromGrid % bar) + bar) % bar === 0;
-      beats.push({
-        ms: this.tl.toMs(b),
-        downbeat,
-        measure: downbeat && fromGrid >= 0 ? fromGrid / bar + 1 : undefined,
-      });
+      beats.push({ ms: this.tl.toMs(b), downbeat: ((fromGrid % bar) + bar) % bar === 0 });
     }
+    // A peça, compasso a compasso: partitura importada pode ter compasso
+    // irregular (OMR, casas de repetição), e a grade tem que seguir as notas.
+    let number = 0;
+    for (const measure of this.chart.measures) {
+      const pickup = measure.index === 0 && this.chart.pickup > 0;
+      if (!pickup) number++;
+      for (let k = 0; k < measure.duration - 1e-6; k++) {
+        const downbeat = !pickup && k === 0;
+        beats.push({ ms: this.tl.toMs(measure.start + k), downbeat, measure: downbeat ? number : undefined });
+      }
+    }
+    beats.push({ ms: this.tl.toMs(this.chart.totalBeats), downbeat: true });
     return beats;
   }
 
