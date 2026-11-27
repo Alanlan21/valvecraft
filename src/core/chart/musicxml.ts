@@ -429,7 +429,7 @@ export function importMusicXml(source: string): ImportedScore {
     names.set(sp.attrs.id ?? "", childText(sp, "part-name") || childText(child(sp, "score-instrument"), "instrument-name") || "Parte");
   }
 
-  const parts: ImportedPart[] = [];
+  const read = [];
   for (const part of childrenNamed(root, "part")) {
     const issues: ImportIssue[] = [];
     const { measures, state, firstKey, firstMeter } = readPart(part, issues);
@@ -438,20 +438,33 @@ export function importMusicXml(source: string): ImportedScore {
     const order = playOrder(measures);
     if (order.length >= MAX_UNROLLED_MEASURES) throw new MusicXmlError("As repetições desta partitura não terminam; confira os ritornelos.");
     if (order.length > measures.length) issues.push({ level: "info", message: `Repetições desdobradas: ${measures.length} compassos escritos viram ${order.length} tocados.` });
-    const id = part.attrs.id ?? `P${parts.length + 1}`;
+    let lastWithNote = -1;
+    order.forEach((m, i) => {
+      if (clean[m].events.some((e) => e.pitch)) lastWithNote = i;
+    });
+    read.push({ id: part.attrs.id ?? `P${read.length + 1}`, issues, state, firstKey, firstMeter, clean, order, lastWithNote });
+  }
+  if (read.length === 0) throw new MusicXmlError("Nenhuma parte com notas nesta partitura.");
+
+  // Compassos vazios no fim (o MuseScore cria 32 por padrão) só fariam esperar.
+  // O corte vale pra partitura toda: se outra parte ainda toca, a pausa fica.
+  const end = Math.max(...read.map((r) => r.lastWithNote)) + 1;
+  const parts = read.map((r): ImportedPart => {
+    const order = r.order.slice(0, end);
+    const cut = r.order.length - order.length;
+    if (cut > 0) r.issues.push({ level: "info", message: `${cut} compasso(s) vazio(s) no fim ficaram de fora.` });
     const chart = buildChart(
       title ?? "Partitura importada",
       composer ?? undefined,
       bpm ?? DEFAULT_IMPORT_BPM,
-      firstMeter,
-      keyFromFifths(firstKey.fifths, firstKey.minor),
-      clean,
+      r.firstMeter,
+      keyFromFifths(r.firstKey.fifths, r.firstKey.minor),
+      r.clean,
       order,
-      issues,
+      r.issues,
     );
-    parts.push({ id, name: names.get(id) ?? id, transpose: state.transpose, chart, issues });
-  }
-  if (parts.length === 0) throw new MusicXmlError("Nenhuma parte com notas nesta partitura.");
+    return { id: r.id, name: names.get(r.id) ?? r.id, transpose: r.state.transpose, chart, issues: r.issues };
+  });
   return { title, composer, bpm, parts };
 }
 

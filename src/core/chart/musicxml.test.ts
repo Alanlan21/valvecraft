@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TRUMPET_BB, TRUMPET_C } from "../music";
 import { playNotes } from "./chart";
+import { countOutOfRange, fitRange, playableChart, suggestOctave } from "./fit";
 import { adaptPart, DEFAULT_IMPORT_BPM, importMusicXml, MusicXmlError, playOrder } from "./musicxml";
 import { parseXml, XmlError } from "./xml";
 
@@ -149,6 +150,25 @@ describe("importMusicXml: o que OMR e vozes deixam", () => {
   });
 });
 
+describe("compassos vazios no fim", () => {
+  it("são cortados (MuseScore cria 32 compassos por padrão)", () => {
+    const part = importMusicXml(onePart(attributes() + n("C4", 16), n("D4", 16), measureRest(), measureRest())).parts[0];
+    expect(part.chart.measures).toHaveLength(2);
+    expect(part.chart.totalBeats).toBe(8);
+    expect(part.issues).toContainEqual({ level: "info", message: "2 compasso(s) vazio(s) no fim ficaram de fora." });
+  });
+
+  it("ficam enquanto outra parte ainda toca", () => {
+    const xml = score([
+      { id: "A", measures: [attributes() + n("C4", 16), measureRest(), measureRest()] },
+      { id: "B", name: "Piano", measures: [attributes() + n("E4", 16), n("F4", 16), measureRest()] },
+    ]);
+    const [a, b] = importMusicXml(xml).parts;
+    expect(a.chart.measures).toHaveLength(2);
+    expect(b.chart.measures).toHaveLength(2);
+  });
+});
+
 describe("repetições", () => {
   const flags = { repeatForward: false, repeatBackward: 0, endingStart: null as number[] | null, endingStop: false };
 
@@ -210,5 +230,46 @@ describe("adaptPart: escrita do instrumento do jogador", () => {
   it("oitava abaixo pra caber na extensão", () => {
     const chart = adaptPart(concertPart(), TRUMPET_BB.transposition, -1);
     expect(chart.events.map((e) => e.kind === "note" && e.midi)).toEqual([62, 64, 66, 67]);
+  });
+});
+
+describe("encaixe na extensão do trompete (Fá#3 a Dó6 escritos)", () => {
+  const { low, high } = TRUMPET_BB.range;
+  // Parte de flauta (som real) uma oitava acima do que o trompete toca bem.
+  const flute = () =>
+    importMusicXml(score([{ name: "Flauta", measures: [attributes() + n("C6") + n("D6") + n("E6") + n("F6")] }])).parts[0];
+
+  it("conta e dobra só as notas de fora, mantendo a grafia", () => {
+    const part = importMusicXml(onePart(attributes({ transpose: -2 }) + n("E3") + n("C4") + n("D6") + n("C4"))).parts[0];
+    expect(countOutOfRange(part.chart, low, high)).toBe(2);
+    const { chart, moved } = fitRange(part.chart, low, high);
+    expect(moved).toBe(2);
+    expect(chart.events.map((e) => e.kind === "note" && e.midi)).toEqual([64, 60, 74, 60]);
+    expect(chart.events[2]).toMatchObject({ pitch: { step: "D", alter: 0, octave: 5 } });
+  });
+
+  it("ligadura conta uma vez e as duas metades descem juntas", () => {
+    const part = importMusicXml(onePart(attributes({ transpose: -2 }) + n("D6", 8, tieStart) + n("D6", 8, tieStop), n("C5", 16))).parts[0];
+    const { chart, moved } = fitRange(part.chart, low, high);
+    expect(moved).toBe(1);
+    expect(playNotes(chart).map((note) => [note.midi, note.duration])).toEqual([[74, 4], [72, 4]]);
+  });
+
+  it("tudo dentro: devolve a mesma Chart", () => {
+    const part = importMusicXml(onePart(attributes({ transpose: -2 }) + n("C4") + n("G4") + n("C5") + n("G5"))).parts[0];
+    expect(fitRange(part.chart, low, high).chart).toBe(part.chart);
+  });
+
+  it("sugere a oitava que deixa menos notas de fora", () => {
+    expect(suggestOctave(flute(), TRUMPET_BB)).toBe(-1);
+    const comfy = importMusicXml(onePart(attributes({ transpose: -2 }) + n("C4") + n("E4") + n("G4") + n("C5"))).parts[0];
+    expect(suggestOctave(comfy, TRUMPET_BB)).toBe(0);
+  });
+
+  it("peça jogável: escrita do instrumento, oitava, título e andamento escolhidos", () => {
+    const { chart, moved } = playableChart(flute(), TRUMPET_BB, { title: "Minha flauta", composer: null, bpm: 90, octave: -1 });
+    expect(moved).toBe(0);
+    expect(chart).toMatchObject({ title: "Minha flauta", composer: undefined, bpm: 90 });
+    expect(chart.events.map((e) => e.kind === "note" && e.midi)).toEqual([74, 76, 78, 79]);
   });
 });
