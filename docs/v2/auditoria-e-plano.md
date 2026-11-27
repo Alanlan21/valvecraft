@@ -28,6 +28,8 @@ Decisão: usar a v1 só como referência e construir o jogo novo direto, com pes
 | Tela de jogo sob demanda (primeira tela com ~90 KB gzip) | `9d74edf` |
 | Som no Firefox: sampler próprio em Web Audio, Tone.js fora; jogo segue sem som se o navegador não liberar o áudio | `212fb19` |
 | Ataque casa com a nota pelo dedilhado antes do tempo (passagens rápidas) | `3727496` |
+| Palco: luz no tempo da música, pista maior, pronta pra peça longa | `9f6da94` |
+| Palco limpo: ensaio antes, só o palco durante, detalhes no resultado | `7dbd83d` |
 
 Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 127 testes no total; robô de ponta a ponta (Playwright, no Chrome e no Firefox) tocando Ode à Alegria, Parabéns, Ritmo com Sol aberto e Jingle Bells com erros plantados (atraso, adiantado, dedilhado errado, nota pulada): cada um vira o julgamento esperado.
 
@@ -49,6 +51,13 @@ Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 127
 - **Cor = parcial** (região de embocadura), como no canal de referência. Nota aberta tem corpo vazado: nenhuma válvula, só o sopro.
 - **Sampler próprio em Web Audio:** a amostra mais próxima tocada com outra velocidade, como o Sampler do Tone.js faz. O Tone saiu porque no Firefox ele recusa um AudioContext nativo ("param must be an AudioParam") e o som nunca carregava.
 - **Resto da base:** conteúdo em ABC, zustand com persist (aproveita da v1 o tipo de trompete e a nomenclatura), HashRouter (funciona em qualquer hospedagem estática).
+
+#### Roteiro combinado (quadro "Valvecraft v2: próximos passos")
+
+1. **Palco limpo:** feito (`9f6da94`, `7dbd83d`). Resposta ao "excesso de informação": opções só no ensaio, detalhes só no resultado, durante a partida só a pista com combo e precisão.
+2. **Músicas novas:** importar MusicXML (MuseScore e a saída do oemer), repetições, casas e quiálteras, tela de conferência antes de jogar. Prioridade do Alan.
+3. **Acompanhamento:** as outras partes da partitura tocando junto, sampler de piano, volumes separados. Prioridade do Alan.
+4. **Prática por trechos:** começar de qualquer compasso, loop A-B, andamento que sobe sozinho, mapa de calor por compasso.
 
 #### O que ficou de fora (próximos passos, em ordem)
 
