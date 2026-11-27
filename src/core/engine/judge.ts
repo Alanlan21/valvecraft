@@ -3,9 +3,10 @@
  *
  * Regras (na ordem em que valem):
  * 1. Só um ATAQUE julga uma nota. Segurar válvulas sem soprar não vale nada.
- * 2. O ataque vai pra nota pendente mais próxima dentro da janela de erro
- *    (empate: a mais antiga). Longe de qualquer nota, é "ataque solto": não
- *    pontua e não quebra combo.
+ * 2. O ataque vai pra nota pendente mais próxima que aceita aquelas válvulas e
+ *    ainda está na janela de acerto. Sem nenhuma assim, vai pra mais próxima
+ *    dentro da janela de erro (empate: a mais antiga). Longe de qualquer nota,
+ *    é "ataque solto": não pontua e não quebra combo.
  * 3. As válvulas são avaliadas no instante do ataque. Erradas: "dedilhado".
  *    Certas: |offset| decide perfeito / ótimo / bom; além disso, erro de tempo.
  *    O sinal do offset diz se foi cedo (-) ou tarde (+).
@@ -79,7 +80,7 @@ export class Judge {
 
   attack(timeMs: number, valves: Valves): JudgeEvent[] {
     const events = [...this.tick(timeMs), ...this.release(timeMs)];
-    const note = this.nearestPending(timeMs);
+    const note = this.pick(timeMs, valves);
     if (!note) {
       events.push({ type: "stray", timeMs, valves });
       return events;
@@ -133,15 +134,25 @@ export class Judge {
     return "miss";
   }
 
-  private nearestPending(timeMs: number): TimedNote | null {
-    let best: TimedNote | null = null;
+  /**
+   * Qual nota esse ataque toca. O dedilhado funciona como a coluna num jogo de
+   * ritmo: numa passagem rápida, uma semicolcheia tocada 80 ms atrasada continua
+   * sendo ela, e não a nota seguinte "adiantada com dedilhado errado".
+   */
+  private pick(timeMs: number, valves: Valves): TimedNote | null {
+    let nearest: TimedNote | null = null;
+    let playable: TimedNote | null = null;
+    const closer = (a: TimedNote, b: TimedNote | null) =>
+      !b || Math.abs(timeMs - a.startMs) < Math.abs(timeMs - b.startMs);
     for (const note of this.notes) {
       if (note.startMs - this.windows.miss > timeMs) break;
       if (this.outcomes.has(note.id)) continue;
       const distance = Math.abs(timeMs - note.startMs);
       if (distance > this.windows.miss) continue;
-      if (!best || distance < Math.abs(timeMs - best.startMs)) best = note;
+      if (closer(note, nearest)) nearest = note;
+      const fits = distance <= this.windows.good && acceptsValves(this.instrument, note.midi, valves);
+      if (fits && closer(note, playable)) playable = note;
     }
-    return best;
+    return playable ?? nearest;
   }
 }

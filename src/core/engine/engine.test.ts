@@ -68,6 +68,23 @@ describe("Judge: tempo e dedilhado", () => {
     const [outcome] = judged(judge.attack(1160, OPEN));
     expect(outcome.noteId).toBe(1);
   });
+
+  it("semicolcheia atrasada continua sendo dela, não da próxima (Parabéns, fá fá mi)", () => {
+    // Fá5 (1) de 150 ms e logo depois Mi5 (aberta). Ataque 81 ms atrasado com a 1:
+    // está mais perto do Mi5 (-69), mas só o Fá5 aceita esse dedilhado.
+    const judge = new Judge([note(0, 77, 11250, 150), note(1, 76, 11400)], TRUMPET_BB);
+    const [outcome] = judged(judge.attack(11331, valves(1)));
+    expect(outcome).toMatchObject({ noteId: 0, judgment: "good", offsetMs: 81 });
+    expect(judge.outcome(1)).toBeUndefined();
+  });
+
+  it("dedilhado da nota seguinte, mas ela longe demais: dedilhado errado na atual", () => {
+    // Ré4 (1-3) agora e Dó4 (aberta) 150 ms depois. Ataque no Ré4 com a mão aberta.
+    const judge = new Judge([note(0, 62, 1000), note(1, 60, 1150)], TRUMPET_BB);
+    const [outcome] = judged(judge.attack(1000, OPEN));
+    expect(outcome).toMatchObject({ noteId: 0, judgment: "wrong" });
+    expect(judge.outcome(1)).toBeUndefined();
+  });
 });
 
 describe("Judge: sustentação", () => {
