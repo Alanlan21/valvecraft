@@ -1,0 +1,87 @@
+/**
+ * Preferências e melhores resultados, persistidos no localStorage.
+ * Na primeira vez, aproveita o instrumento e a nomenclatura escolhidos na v1.
+ */
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import type { Grade } from "../core/engine";
+import type { InstrumentId, Nomenclature } from "../core/music";
+import type { MetronomeMode } from "../game/session";
+
+export interface Settings {
+  instrument: InstrumentId;
+  nomenclature: Nomenclature;
+  showNames: boolean;
+  metronome: MetronomeMode;
+  autoArticulation: boolean;
+  /** Calibração da entrada (ms). Positivo = o jogador costuma bater atrasado. */
+  latencyMs: number;
+  /** 0.5 a 1. */
+  speed: number;
+}
+
+export interface Best {
+  accuracy: number;
+  score: number;
+  grade: Grade;
+  date: string;
+}
+
+interface Store extends Settings {
+  bests: Record<string, Best>;
+  update: (patch: Partial<Settings>) => void;
+  recordBest: (songId: string, best: Best) => void;
+}
+
+const DEFAULTS: Settings = {
+  instrument: "trumpet-bb",
+  nomenclature: "latin",
+  showNames: true,
+  metronome: "sempre",
+  autoArticulation: false,
+  latencyMs: 0,
+  speed: 1,
+};
+
+/** Lê as chaves da v1 (valores salvos como JSON). */
+function fromV1(): Partial<Settings> {
+  try {
+    const trumpet = JSON.parse(localStorage.getItem("valvecraft:trumpetType") ?? "null");
+    const nomenclature = JSON.parse(localStorage.getItem("valvecraft:nomenclature") ?? "null");
+    return {
+      ...(trumpet === "C" ? { instrument: "trumpet-c" as const } : {}),
+      ...(nomenclature === "anglo" || nomenclature === "latin" ? { nomenclature } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+export const useStore = create<Store>()(
+  persist(
+    (set) => ({
+      ...DEFAULTS,
+      ...fromV1(),
+      bests: {},
+      update: (patch) => set(patch),
+      recordBest: (songId, best) =>
+        set((state) => {
+          const previous = state.bests[songId];
+          if (previous && previous.accuracy >= best.accuracy) return state;
+          return { bests: { ...state.bests, [songId]: best } };
+        }),
+    }),
+    {
+      name: "valvecraft:v2",
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      // Só dados vão pro storage; as ações são recriadas.
+      partialize: (state) => {
+        const { update, recordBest, ...data } = state;
+        void update;
+        void recordBest;
+        return data;
+      },
+    },
+  ),
+);
