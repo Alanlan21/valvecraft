@@ -11,6 +11,7 @@ import { AudioClock } from "../audio/clock";
 import { Metronome, type ClickPlan } from "../audio/metronome";
 import { measureLength, playNotes, type Chart, type PlayNote } from "../core/chart";
 import {
+  breathPlan,
   DEFAULT_WINDOWS,
   InputMachine,
   isHit,
@@ -18,12 +19,14 @@ import {
   ScoreKeeper,
   timedNotes,
   timeline,
+  type Breath,
   type InputAction,
   type JudgeEvent,
   type ScoreSnapshot,
   type Timeline,
 } from "../core/engine";
 import {
+  acceptsValves,
   closestNoteFor,
   concertMidi,
   fingeringsFor,
@@ -47,6 +50,7 @@ export interface SessionOptions {
   readonly instrument: Instrument;
   readonly speed: number;
   readonly metronome: MetronomeMode;
+  /** Sopro automático: o jogo dá o ar e a língua; o jogador só dedilha. */
   readonly autoArticulation: boolean;
   readonly latencyMs: number;
 }
@@ -63,6 +67,8 @@ export class GameSession {
   readonly tl: Timeline;
   private readonly notes: PlayNote[];
   private readonly fieldNotes: FieldNote[];
+  private readonly breaths: Breath[];
+  private breathIndex = 0;
   private readonly countInBeats: number;
   private readonly endMs: number;
   private judge!: Judge;
@@ -84,7 +90,9 @@ export class GameSession {
     this.chart = chart;
     this.tl = timeline(this.chart.bpm, options.speed);
     this.notes = playNotes(this.chart);
-    this.fieldNotes = timedNotes(this.notes, this.tl).map((t, i) => {
+    const timed = timedNotes(this.notes, this.tl);
+    this.breaths = breathPlan(timed);
+    this.fieldNotes = timed.map((t, i) => {
       const fingering = fingeringsFor(options.instrument, this.notes[i].midi)!;
       return {
         id: t.id,
@@ -104,6 +112,7 @@ export class GameSession {
     this.endMs = this.tl.toMs(this.chart.totalBeats);
 
     this.field.setChart(this.fieldNotes, this.buildBeats(), this.tl.msPerBeat);
+    this.field.setBreathLabel(options.autoArticulation);
     this.field.setFrameSource(this.frame);
     this.reset();
     this.setPhase("ready");
@@ -184,21 +193,21 @@ export class GameSession {
   // ── Entrada (chamada pelo teclado/toque com event.timeStamp) ───────────────
 
   valveDown(n: ValveNumber, perfMs: number): void {
-    if (this.active) this.handle(this.input.valveDown(n, this.inputTime(perfMs)));
+    if (this.active) this.handle(this.input.valveDown(n, this.catchUp(perfMs)));
     else this.input.trackValves((this.input.currentValves | VALVE_BIT[n]) as Valves);
   }
 
   valveUp(n: ValveNumber, perfMs: number): void {
-    if (this.active) this.handle(this.input.valveUp(n, this.inputTime(perfMs)));
+    if (this.active) this.handle(this.input.valveUp(n, this.catchUp(perfMs)));
     else this.input.trackValves((this.input.currentValves & ~VALVE_BIT[n]) as Valves);
   }
 
   blowDown(perfMs: number): void {
-    if (this.active) this.handle(this.input.blowDown(this.inputTime(perfMs)));
+    if (this.active) this.handle(this.input.blowDown(this.catchUp(perfMs)));
   }
 
   blowUp(perfMs: number): void {
-    if (this.active) this.handle(this.input.blowUp(this.inputTime(perfMs)));
+    if (this.active) this.handle(this.input.blowUp(this.catchUp(perfMs)));
   }
 
   // ── Interno ────────────────────────────────────────────────────────────────
@@ -211,12 +220,29 @@ export class GameSession {
     return this.clock ? this.clock.inputMs(perfMs) : 0;
   }
 
+  /**
+   * Antes de uma tecla, resolve o que aconteceu até o instante dela (o próximo
+   * quadro pode demorar): a língua que esperava os dedos e, no automático, o ar
+   * de cada nota. Assim a ordem dos eventos é a do tempo, não a dos quadros.
+   */
+  private catchUp(perfMs: number): number {
+    const timeMs = this.inputTime(perfMs);
+    this.advanceInput(timeMs);
+    return timeMs;
+  }
+
   private reset(): void {
     // Quem já está segurando válvulas antes do começo continua segurando.
     const held = this.input?.currentValves ?? 0;
     this.judge = new Judge(timedNotes(this.notes, this.tl), this.options.instrument, DEFAULT_WINDOWS);
-    this.input = new InputMachine(this.options.autoArticulation);
+    this.input = new InputMachine({
+      autoBreath: this.options.autoArticulation,
+      // Dedilhado que a próxima nota pede, no tempo dela, ataca na hora. No sopro
+      // automático, só depois do começo da nota: antes, quem dá a língua é o jogo.
+      isTarget: (valves, timeMs) => this.judge.expects(timeMs, valves, this.options.autoArticulation),
+    });
     this.input.trackValves(held);
+    this.breathIndex = 0;
     this.keeper = new ScoreKeeper();
     this.nextIndex = 0;
     this.staff.clearMarks();
@@ -276,10 +302,39 @@ export class GameSession {
     this.callbacks.onScore(this.keeper.snapshot());
   }
 
+  /**
+   * O que a entrada tem pra resolver até agora, em ordem de tempo: ataques que
+   * esperavam os dedos e, no sopro automático, o ar e a língua de cada nota.
+   * A ordem importa num quadro atrasado: o ar que parou antes de um dedilhado
+   * assentar cancela a nota ligada que ainda não tinha soado.
+   */
+  private advanceInput(nowMs: number): void {
+    for (;;) {
+      const due = this.input.dueMs;
+      const breath = this.options.autoArticulation ? this.breaths[this.breathIndex] : undefined;
+      const breathMs = breath && breath.timeMs <= nowMs ? breath.timeMs : Infinity;
+      if (due <= nowMs && due <= breathMs) {
+        this.handle(this.input.flush(due));
+      } else if (breath && breathMs !== Infinity) {
+        this.breathIndex++;
+        if (breath.type === "out") {
+          this.handle(this.input.breatheOut(breath.timeMs));
+        } else {
+          const note = this.notes[breath.noteId];
+          const ready =
+            !this.judge.outcome(breath.noteId) && acceptsValves(this.options.instrument, note.midi, this.input.currentValves);
+          this.handle(this.input.breatheIn(breath.timeMs, ready));
+        }
+      } else {
+        return;
+      }
+    }
+  }
+
   private loop = (): void => {
     if (!this.clock) return;
     const inputNow = this.clock.inputMs(performance.now());
-    this.handle(this.input.flush(inputNow));
+    this.advanceInput(inputNow);
     this.apply(this.judge.tick(inputNow));
 
     while (this.nextIndex < this.notes.length && this.judge.outcome(this.nextIndex)) this.nextIndex++;

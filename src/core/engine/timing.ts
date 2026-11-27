@@ -36,3 +36,18 @@ export function timedNotes(notes: readonly PlayNote[], tl: Timeline): TimedNote[
     durationMs: tl.toMs(n.duration),
   }));
 }
+
+/** Sopro automático: quando o jogo dá o ar (começo de nota) e quando para (antes de pausa). */
+export type Breath = { readonly type: "in"; readonly timeMs: number; readonly noteId: number } | { readonly type: "out"; readonly timeMs: number };
+
+export function breathPlan(notes: readonly TimedNote[]): Breath[] {
+  const plan: Breath[] = [];
+  notes.forEach((note, i) => {
+    plan.push({ type: "in", timeMs: note.startMs, noteId: note.id });
+    const end = note.startMs + note.durationMs;
+    const next = notes[i + 1];
+    // Nota emendada na seguinte: o ar segue, e a língua da próxima resolve.
+    if (!next || next.startMs > end + 1) plan.push({ type: "out", timeMs: end });
+  });
+  return plan;
+}

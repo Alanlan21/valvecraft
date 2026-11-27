@@ -238,6 +238,11 @@ export class Playfield {
     this.clearFeedback();
   }
 
+  /** No sopro automático o Espaço não faz nada: a legenda da barra diz isso. */
+  setBreathLabel(auto: boolean): void {
+    this.soproLabel.text = auto ? "sopro automático" : "sopro (Espaço)";
+  }
+
   /** Começo de rodada: some o rastro da anterior (medidor, texto, partículas). */
   clearFeedback(): void {
     this.meterTicks = [];

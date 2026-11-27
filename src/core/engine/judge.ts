@@ -126,6 +126,24 @@ export class Judge {
     return events;
   }
 
+  /**
+   * A próxima nota a tocar (a primeira sem julgamento cuja janela de acerto
+   * ainda não passou) aceita este dedilhado agora? A entrada usa isso pra não
+   * esperar à toa: dedilhado certo ataca na hora. Só a primeira conta, pra um
+   * dedilhado de passagem não "adiantar" a nota de depois numa passagem rápida.
+   * `lateOnly`: só depois do começo da nota (no sopro automático, quem chega
+   * antes espera a língua do jogo, no tempo exato).
+   */
+  expects(timeMs: number, valves: Valves, lateOnly = false): boolean {
+    for (const note of this.notes) {
+      if (this.outcomes.has(note.id) || note.startMs + this.windows.good < timeMs) continue;
+      const offset = timeMs - note.startMs;
+      if (lateOnly && offset < 0) return false;
+      return Math.abs(offset) <= this.windows.good && acceptsValves(this.instrument, note.midi, valves);
+    }
+    return false;
+  }
+
   private classify(note: TimedNote, valves: Valves, absOffset: number): Judgment {
     if (!acceptsValves(this.instrument, note.midi, valves)) return "wrong";
     if (absOffset <= this.windows.perfect) return "perfect";
