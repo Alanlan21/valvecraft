@@ -6,6 +6,29 @@
 
 ## Status
 
+### 27/11/2026 · Músicas novas (passo 2 do roteiro)
+
+Partitura de fora entra no jogo: importar o `.mxl` ou `.musicxml` na biblioteca, conferir, tocar. Testado com a partitura que o Alan exportou do MuseScore (arquivo dele, com direito autoral: fica fora do repositório; os testes usam MusicXML sintético).
+
+| Entrega | Commit |
+|---|---|
+| Importador de MusicXML: parser de XML próprio, uma linha melódica por parte, repetições e casas desdobradas | `66c8468` |
+| Sessão recebe a Chart pronta; grade de tempos segue os compassos (compasso irregular não desalinha) | `afefe46` |
+| Parte cabe no trompete (oitava sugerida, nota que sobra dobra pra dentro); compassos vazios no fim cortados | `109a299` |
+| Leitura de `.mxl` (ZIP sem dependência) e partituras salvas no IndexedDB | `f952ebd` |
+| "Suas partituras" na biblioteca: importar, conferir, tocar, ajustar, remover | `1b4a10f` |
+
+159 testes. Ponta a ponta no Chrome e no Firefox: arquivo inválido dá erro claro, a conferência mostra 18 compassos e 85 notas (os 14 compassos vazios do fim saem), o robô toca as 85 notas (100% no Firefox), ajustar oitava e andamento atualiza a lista, recarregar mantém, remover leva o recorde junto, link velho volta pra biblioteca. Trocar o trompete pra Dó reescreve a peça importada um tom abaixo.
+
+Decisões:
+
+- **O original fica guardado.** O IndexedDB guarda o MusicXML e as escolhas (título, parte, andamento, oitava); a peça é refeita a cada abertura, então melhoria no importador vale pro que já foi salvo. localStorage não serve (limite de ~5 MB).
+- **Som real como referência.** A parte guarda a própria transposição; a peça vira a escrita do trompete do jogador (Si♭ ou Dó). É o que o acompanhamento (passo 3) vai precisar.
+- **Extensão:** a conferência sugere a oitava que deixa menos notas de fora; o que ainda sobrar muda de oitava nota a nota, com aviso.
+- **Conferência enxuta:** título, parte (só se houver mais de uma), andamento, oitava, uma linha de resumo e os avisos recolhidos.
+
+Ainda não: D.C., D.S., Coda e Fine (viram aviso e a peça toca direto), quiálteras desenhadas com a figura de verdade (hoje a mais próxima), segunda voz e acordes (fica a nota mais aguda), formato timewise. Pendência visual vista no teste: nome da nota sob colcheias com haste pra baixo sai um pouco mais alto que os outros.
+
 ### 26/11/2026, noite · virada: jogo novo do zero
 
 O teste das Fases 0 e 1 reprovou a jogabilidade: não dava pra saber a hora de apertar, não havia retorno de precisão, o Ré (1-3) não contava e a tela era feia. Dois motivos:
@@ -55,8 +78,8 @@ Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 127
 #### Roteiro combinado (quadro "Valvecraft v2: próximos passos")
 
 1. **Palco limpo:** feito (`9f6da94`, `7dbd83d`). Resposta ao "excesso de informação": opções só no ensaio, detalhes só no resultado, durante a partida só a pista com combo e precisão.
-2. **Músicas novas:** importar MusicXML (MuseScore e a saída do oemer), repetições, casas e quiálteras, tela de conferência antes de jogar. Prioridade do Alan.
-3. **Acompanhamento:** as outras partes da partitura tocando junto, sampler de piano, volumes separados. Prioridade do Alan.
+2. **Músicas novas:** feito (`66c8468` a `1b4a10f`, ver 27/11). Importa MusicXML do MuseScore (o oemer gera o mesmo formato), desdobra repetições e casas, conferência antes de jogar. Faltam D.C./D.S./Coda e quiáltera desenhada de verdade.
+3. **Acompanhamento:** próximo. As outras partes da partitura tocando junto, sampler de piano, volumes separados. Prioridade do Alan.
 4. **Prática por trechos:** começar de qualquer compasso, loop A-B, andamento que sobe sozinho, mapa de calor por compasso.
 
 #### O que ficou de fora (próximos passos, em ordem)
