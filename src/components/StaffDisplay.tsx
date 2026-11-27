@@ -76,7 +76,7 @@ export function StaffDisplay({
       const vfNote = createStaveNote(note.vexflowKey);
 
       // Build voice + formatter
-      const voice = new VF.Voice({ num_beats: 4, beat_value: 4 });
+      const voice = new VF.Voice({ numBeats: 4, beatValue: 4 });
       voice.addTickables([vfNote]);
       new VF.Formatter().joinVoices([voice]).format([voice], staveWidth - 20);
       voice.draw(context, stave);

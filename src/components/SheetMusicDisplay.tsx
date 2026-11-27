@@ -172,7 +172,7 @@ export function SheetMusicDisplay({
             const vfNote = new VF.StaveNote({
               keys: [key],
               duration,
-              auto_stem: true,
+              autoStem: true,
             });
             const acc = getAccidental(key);
             if (acc) vfNote.addModifier(new VF.Accidental(acc), 0);
@@ -188,8 +188,8 @@ export function SheetMusicDisplay({
       if (allVfNotes.length === 0) return;
 
       const voice = new VF.Voice({
-        num_beats: Math.ceil(totalBeats),
-        beat_value: sheet.timeSignature.beatValue,
+        numBeats: Math.ceil(totalBeats),
+        beatValue: sheet.timeSignature.beatValue,
       });
       voice.setStrict(false);
       voice.addTickables(allVfNotes);
