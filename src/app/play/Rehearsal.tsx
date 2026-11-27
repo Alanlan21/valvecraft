@@ -76,7 +76,7 @@ export function Rehearsal({ level, chart, midis, partials, best, audio, onStart 
         <Toggle label="Nomes na pauta" checked={showNames} onChange={(value) => update({ showNames: value })} />
         <Toggle
           label="Sopro automático"
-          hint="Ajuda pra começar: apertar as válvulas já toca. Notas abertas continuam no Espaço."
+          hint="O jogo sopra por você: só troque os dedos no tempo de cada nota."
           checked={autoArticulation}
           onChange={(value) => update({ autoArticulation: value })}
         />
@@ -100,11 +100,19 @@ export function Rehearsal({ level, chart, midis, partials, best, audio, onStart 
               <Kbd>K</Kbd>
               <Kbd>L</Kbd>
             </dt>
-            <dd>válvulas 1, 2 e 3 (ou Q W E). Aperte o que o anel pede, pode ser antes.</dd>
-            <dt>
-              <Kbd>Espaço</Kbd>
-            </dt>
-            <dd>sopro: aperte quando a barra encher e segure enquanto a nota durar.</dd>
+            {autoArticulation ? (
+              <dd>válvulas 1, 2 e 3 (ou Q W E). Troque no tempo de cada nota; o jogo sopra por você.</dd>
+            ) : (
+              <>
+                <dd>válvulas 1, 2 e 3 (ou Q W E). O anel mostra quais.</dd>
+                <dt>
+                  <Kbd>Espaço</Kbd>
+                </dt>
+                <dd>sopro: aperte quando a barra encher e segure enquanto a nota durar.</dd>
+                <dt className="text-[13px] text-cream">Ligado</dt>
+                <dd>com o sopro segurado, trocar as válvulas já toca a próxima nota. Mesmo dedilhado de novo: solte e sopre outra vez.</dd>
+              </>
+            )}
             <dt className="flex gap-1">
               <Kbd>Esc</Kbd>
               <Kbd>R</Kbd>
@@ -127,10 +135,12 @@ export function Rehearsal({ level, chart, midis, partials, best, audio, onStart 
               <Kbd>L</Kbd>
               <span className="ml-1">válvulas</span>
             </span>
-            <span className="flex items-center gap-1">
-              <Kbd>Espaço</Kbd>
-              <span className="ml-1">sopro</span>
-            </span>
+            {!autoArticulation && (
+              <span className="flex items-center gap-1">
+                <Kbd>Espaço</Kbd>
+                <span className="ml-1">sopro</span>
+              </span>
+            )}
             <span className="flex items-center gap-1">
               <Kbd>Esc</Kbd>
               <span className="ml-1">pausa</span>
@@ -143,11 +153,13 @@ export function Rehearsal({ level, chart, midis, partials, best, audio, onStart 
           <p className="mb-3 text-[14px] text-cream">
             {best ? (
               <>
-                Seu recorde: <span className="font-semibold tabular-nums text-brass-bright">{percent(best.accuracy)}%</span>{" "}
-                ({best.grade})
+                {autoArticulation ? "Seu recorde no sopro automático" : "Seu recorde"}:{" "}
+                <span className="font-semibold tabular-nums text-brass-bright">{percent(best.accuracy)}%</span> ({best.grade})
               </>
             ) : (
-              <span className="text-muted">Primeira vez nesta peça.</span>
+              <span className="text-muted">
+                {autoArticulation ? "Ainda sem recorde no sopro automático." : "Primeira vez nesta peça."}
+              </span>
             )}
           </p>
           <PrimaryButton className="w-full" onClick={onStart} disabled={audio === null}>

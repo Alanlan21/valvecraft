@@ -62,6 +62,9 @@ function fromV1(): Partial<Settings> {
   }
 }
 
+/** O recorde no sopro automático fica à parte: é outra dificuldade. */
+export const recordKeyFor = (pieceId: string, autoBreath: boolean): string => (autoBreath ? `${pieceId}:auto` : pieceId);
+
 export const useStore = create<Store>()(
   persist(
     (set) => ({
@@ -77,9 +80,10 @@ export const useStore = create<Store>()(
         }),
       forgetBest: (songId) =>
         set((state) => {
-          if (!(songId in state.bests)) return state;
+          const keys = [recordKeyFor(songId, false), recordKeyFor(songId, true)].filter((k) => k in state.bests);
+          if (keys.length === 0) return state;
           const bests = { ...state.bests };
-          delete bests[songId];
+          for (const key of keys) delete bests[key];
           return { bests };
         }),
     }),

@@ -18,7 +18,7 @@ import { Rehearsal } from "./play/Rehearsal";
 import { StageHud } from "./play/StageHud";
 import { catalogPiece, loadImportedPiece, type Piece } from "./pieces";
 import { SettingsDialog } from "./SettingsDialog";
-import { useStore, type Best } from "./store";
+import { recordKeyFor, useStore, type Best } from "./store";
 import { ValvesMark } from "./ui";
 
 /** J K L (mão direita, como no trompete) e Q W E como alternativa. */
@@ -97,9 +97,11 @@ function PlayScreen({ piece }: { piece: Piece }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioStatus, setAudioStatus] = useState<AudioStatus | null>(null);
   const [soundBlocked, setSoundBlocked] = useState(false);
-  const best = useStore((s) => s.bests[piece.id]);
+  const best = useStore((s) => s.bests[recordKeyFor(piece.id, s.autoArticulation)]);
   // Recorde de antes da rodada atual: é com ele que a tela de resultado compara.
   const [bestBefore, setBestBefore] = useState<Best | undefined>(undefined);
+  // Onde a rodada atual guarda o recorde (decidido quando ela começa).
+  const roundRecordKey = useRef(piece.id);
   const total = useMemo(() => playNotes(chart).length, [chart]);
 
   // Pixi e samples: uma vez por tela.
@@ -134,7 +136,8 @@ function PlayScreen({ piece }: { piece: Piece }) {
         onPhase: (next) => {
           if (next === "countin") {
             const state = useStore.getState();
-            setBestBefore(state.bests[piece.id]);
+            roundRecordKey.current = recordKeyFor(piece.id, autoArticulation);
+            setBestBefore(state.bests[roundRecordKey.current]);
             // Depois da primeira partida, o "Como tocar" do ensaio vem recolhido.
             if (!state.seenIntro) state.update({ seenIntro: true });
           }
@@ -205,13 +208,13 @@ function PlayScreen({ piece }: { piece: Piece }) {
   const recordBest = useStore((s) => s.recordBest);
   useEffect(() => {
     if (phase !== "finished" || !score) return;
-    recordBest(piece.id, {
+    recordBest(roundRecordKey.current, {
       accuracy: score.accuracy,
       score: score.score,
       grade: gradeFor(score.accuracy),
       date: new Date().toISOString(),
     });
-  }, [phase, score, recordBest, piece.id]);
+  }, [phase, score, recordBest]);
 
   const playing = phase === "countin" || phase === "playing";
   const midis = useMemo(() => playNotes(chart).map((n) => n.midi), [chart]);
