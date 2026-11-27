@@ -12,6 +12,9 @@
  *
  * Calibração (offsetMs) vale só pra ENTRADA: é o atraso típico do jogador
  * (teclado, percepção). Positivo = costuma bater atrasado.
+ *
+ * Sem contexto (ctx = null: o navegador não liberou o áudio), o relógio
+ * passa a ser o da página. O jogo continua, só que sem som.
  */
 export class AudioClock {
   /** Tempo audível do contexto (s) em que a música está no 0 ms. */
@@ -19,12 +22,13 @@ export class AudioClock {
   private pausedAtMs: number | null = null;
 
   constructor(
-    private readonly ctx: AudioContext,
+    private readonly ctx: AudioContext | null,
     public offsetMs = 0,
   ) {}
 
   /** Tempo do contexto (s) sendo ouvido no instante performance.now() = perfMs. */
   private audibleAt(perfMs: number): number {
+    if (!this.ctx) return perfMs / 1000;
     const ts = this.ctx.getOutputTimestamp?.();
     if (
       ts?.contextTime !== undefined &&

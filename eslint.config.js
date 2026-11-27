@@ -37,7 +37,7 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
-          paths: ["react", "react-dom", "tone", "vexflow"].map((name) => ({
+          paths: ["react", "react-dom", "pixi.js", "vexflow"].map((name) => ({
             name,
             message: "src/core não pode depender de UI, áudio ou renderização.",
           })),

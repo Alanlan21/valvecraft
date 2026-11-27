@@ -1,7 +1,7 @@
 /** Tela de jogo: pista no centro, pauta embaixo, placar e ajustes de prática nos lados. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
-import { audio } from "../audio/engine";
+import { audio, type AudioStatus } from "../audio/engine";
 import { chartOf, playNotes, songById, type Song } from "../core/chart";
 import { gradeFor, timingStats, type ScoreSnapshot } from "../core/engine";
 import { fingeringsFor, INSTRUMENTS, type ValveNumber } from "../core/music";
@@ -53,7 +53,8 @@ function PlayScreen({ song }: { song: Song }) {
   const [phase, setPhase] = useState<SessionPhase>("ready");
   const [score, setScore] = useState<ScoreSnapshot | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [audioReady, setAudioReady] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<AudioStatus | null>(null);
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const best = useStore((s) => s.bests[song.id]);
   // Recorde de antes da rodada atual: é com ele que a tela de resultado compara.
   const [bestBefore, setBestBefore] = useState<Best | undefined>(undefined);
@@ -67,7 +68,7 @@ function PlayScreen({ song }: { song: Song }) {
       if (cancelled) pf.destroy();
       else setField((created = pf));
     });
-    audio.load().then(() => !cancelled && setAudioReady(true));
+    audio.load().then((status) => !cancelled && setAudioStatus(status));
     return () => {
       cancelled = true;
       created?.destroy();
@@ -87,6 +88,7 @@ function PlayScreen({ song }: { song: Song }) {
       staff,
       {
         onScore: setScore,
+        onSound: (available) => setSoundBlocked(!available),
         onPhase: (next) => {
           if (next === "countin") setBestBefore(useStore.getState().bests[song.id]);
           setPhase(next);
@@ -196,9 +198,17 @@ function PlayScreen({ song }: { song: Song }) {
 
         <div className="relative min-h-0">
           <div ref={fieldHost} className="field-fade absolute inset-0" />
+          {soundBlocked && (
+            <p
+              role="status"
+              className="pointer-events-none absolute inset-x-6 top-4 z-10 rounded-lg bg-night/90 px-4 py-2 text-center text-[13px] leading-snug text-wrong"
+            >
+              O navegador não liberou o som, então a partida segue sem áudio. Confira a saída de som e recomece com R.
+            </p>
+          )}
           {phase === "ready" && (
             <Overlay>
-              <ReadyCard audioReady={audioReady} onStart={() => void sessionRef.current?.start()} />
+              <ReadyCard audio={audioStatus} onStart={() => void sessionRef.current?.start()} />
             </Overlay>
           )}
           {phase === "paused" && (
@@ -379,7 +389,7 @@ function Overlay({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ReadyCard({ audioReady, onStart }: { audioReady: boolean; onStart: () => void }) {
+function ReadyCard({ audio: status, onStart }: { audio: AudioStatus | null; onStart: () => void }) {
   return (
     <div className="max-w-sm">
       <p className="font-display text-3xl font-bold text-cream">Como tocar</p>
@@ -397,9 +407,14 @@ function ReadyCard({ audioReady, onStart }: { audioReady: boolean; onStart: () =
           <span>A barra larga é nota sem válvula: só o sopro.</span>
         </li>
       </ol>
-      <PrimaryButton className="mt-8 w-full" onClick={onStart} disabled={!audioReady}>
-        {audioReady ? "Começar" : "Carregando o som..."}
+      <PrimaryButton className="mt-8 w-full" onClick={onStart} disabled={status === null}>
+        {status === null ? "Carregando o som..." : status.ok ? "Começar" : "Começar sem o trompete"}
       </PrimaryButton>
+      {status && !status.ok && (
+        <p className="mt-3 text-[13px] leading-snug text-wrong">
+          O som do trompete não carregou ({status.reason}). Metrônomo e pontuação funcionam normalmente.
+        </p>
+      )}
       <p className="mt-3 text-[13px] text-muted">ou aperte Espaço</p>
     </div>
   );

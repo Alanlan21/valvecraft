@@ -3,7 +3,7 @@ import { HashRouter, Route, Routes } from "react-router";
 import { Library } from "./Library";
 
 /**
- * A tela de jogo traz PixiJS, Tone e VexFlow (a maior parte do peso).
+ * A tela de jogo traz PixiJS e VexFlow (a maior parte do peso).
  * Carregada sob demanda, a biblioteca abre na hora; ela mesma pede esse
  * pedaço em segundo plano assim que aparece (ver Library).
  */

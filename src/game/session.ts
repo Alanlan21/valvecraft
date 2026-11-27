@@ -54,6 +54,8 @@ export interface SessionOptions {
 export interface SessionCallbacks {
   onScore(snapshot: ScoreSnapshot): void;
   onPhase(phase: SessionPhase): void;
+  /** false quando o navegador não liberou o áudio: a partida segue sem som. */
+  onSound?(available: boolean): void;
 }
 
 export class GameSession {
@@ -118,17 +120,25 @@ export class GameSession {
 
   /** Começa do início (precisa vir de um gesto do usuário, por causa do áudio). */
   async start(): Promise<void> {
-    await audio.unlock();
+    const sound = await audio.unlock();
+    this.callbacks.onSound?.(sound);
+    // Recomeçar no meio da partida (R): metrônomo e nota da rodada anterior param
+    // aqui, depois do await, pra dois "começar" seguidos não deixarem dois metrônomos.
+    this.metronome?.stop();
+    audio.noteOff();
     this.stopLoop();
     this.reset();
-    this.clock = new AudioClock(audio.context, this.options.latencyMs);
+    // Sem áudio liberado, o relógio vira o da página e não há metrônomo.
+    this.clock = new AudioClock(sound ? audio.context : null, this.options.latencyMs);
     this.clock.start(-this.tl.toMs(this.countInBeats));
-    this.metronome = new Metronome(
-      this.clock,
-      this.clickPlan(),
-      this.options.metronome === "sempre" ? Infinity : this.options.metronome === "contagem" ? -1 : -Infinity,
-    );
-    this.metronome.start();
+    this.metronome = sound
+      ? new Metronome(
+          this.clock,
+          this.clickPlan(),
+          this.options.metronome === "sempre" ? Infinity : this.options.metronome === "contagem" ? -1 : -Infinity,
+        )
+      : null;
+    this.metronome?.start();
     this.setPhase("countin");
     this.loop();
   }
