@@ -68,6 +68,13 @@ body {
   border-radius: 6px;
 }
 
+/* Campo de texto mostra o foco pela borda (latão); o anel ficaria dobrado. */
+input:where([type="text"], [type="number"], :not([type])):focus-visible,
+select:focus-visible {
+  outline: none;
+  border-radius: revert-layer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -6,15 +6,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { audio, type AudioStatus } from "../audio/engine";
-import { chartOf, playNotes, songById, type Song } from "../core/chart";
+import { playNotes, songById } from "../core/chart";
 import { gradeFor, type ScoreSnapshot } from "../core/engine";
 import { fingeringsFor, INSTRUMENTS, type ValveNumber } from "../core/music";
 import { GameSession, type SessionPhase } from "../game/session";
+import { isImportedId } from "../io/scores";
 import { Playfield } from "../render/playfield";
 import { StaffView } from "../render/staff";
 import { Overlay, PausedPanel, Results } from "./play/panels";
 import { Rehearsal } from "./play/Rehearsal";
 import { StageHud } from "./play/StageHud";
+import { catalogPiece, loadImportedPiece, type Piece } from "./pieces";
 import { SettingsDialog } from "./SettingsDialog";
 import { useStore, type Best } from "./store";
 import { ValvesMark } from "./ui";
@@ -44,13 +46,47 @@ function keyBelongsToControl(e: KeyboardEvent, focusFromPointer: boolean): boole
 export function Play() {
   const { id = "" } = useParams();
   const song = songById(id);
-  if (!song) return <Navigate to="/" replace />;
-  return <PlayScreen key={song.id} song={song} />;
+  if (song) return <PlayScreen key={id} piece={catalogPiece(song)} />;
+  if (isImportedId(id)) return <ImportedPlay key={id} id={id} />;
+  return <Navigate to="/" replace />;
 }
 
-function PlayScreen({ song }: { song: Song }) {
+/** Partitura importada: abre do armazenamento antes de montar o palco. */
+function ImportedPlay({ id }: { id: string }) {
+  // undefined: abrindo; null: não existe (removida, ou salva em outro navegador).
+  const [piece, setPiece] = useState<Piece | null | undefined>(undefined);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadImportedPiece(id).then(
+      (loaded) => !cancelled && setPiece(loaded),
+      (error: unknown) => !cancelled && setFailure(error instanceof Error ? error.message : String(error)),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (failure) {
+    return (
+      <div className="mx-auto max-w-xl px-6 py-16">
+        <p className="text-[15px] leading-relaxed text-wrong">Não deu pra abrir esta partitura: {failure}</p>
+        <Link to="/" className="mt-4 inline-block text-[15px] text-cream underline decoration-line underline-offset-4">
+          Voltar pra biblioteca
+        </Link>
+      </div>
+    );
+  }
+  if (piece === null) return <Navigate to="/" replace />;
+  if (piece === undefined) return <p className="p-10 text-[15px] text-muted">Abrindo a partitura...</p>;
+  return <PlayScreen piece={piece} />;
+}
+
+function PlayScreen({ piece }: { piece: Piece }) {
   const settings = useStore();
-  const chart = chartOf(song);
+  // Importada: a escrita muda com o trompete escolhido (Si♭ ou Dó).
+  const chart = useMemo(() => piece.chartFor(INSTRUMENTS[settings.instrument]), [piece, settings.instrument]);
   const fieldHost = useRef<HTMLDivElement>(null);
   const staffViewport = useRef<HTMLDivElement>(null);
   const staffStrip = useRef<HTMLDivElement>(null);
@@ -61,7 +97,7 @@ function PlayScreen({ song }: { song: Song }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioStatus, setAudioStatus] = useState<AudioStatus | null>(null);
   const [soundBlocked, setSoundBlocked] = useState(false);
-  const best = useStore((s) => s.bests[song.id]);
+  const best = useStore((s) => s.bests[piece.id]);
   // Recorde de antes da rodada atual: é com ele que a tela de resultado compara.
   const [bestBefore, setBestBefore] = useState<Best | undefined>(undefined);
   const total = useMemo(() => playNotes(chart).length, [chart]);
@@ -98,7 +134,7 @@ function PlayScreen({ song }: { song: Song }) {
         onPhase: (next) => {
           if (next === "countin") {
             const state = useStore.getState();
-            setBestBefore(state.bests[song.id]);
+            setBestBefore(state.bests[piece.id]);
             // Depois da primeira partida, o "Como tocar" do ensaio vem recolhido.
             if (!state.seenIntro) state.update({ seenIntro: true });
           }
@@ -115,7 +151,7 @@ function PlayScreen({ song }: { song: Song }) {
       session.dispose();
       staff.dispose();
     };
-  }, [field, song, chart, instrument, speed, metronome, autoArticulation, latencyMs, showNames, nomenclature]);
+  }, [field, piece, chart, instrument, speed, metronome, autoArticulation, latencyMs, showNames, nomenclature]);
 
   // Teclado: timeStamp do evento vai direto pro relógio da partida.
   useEffect(() => {
@@ -169,13 +205,13 @@ function PlayScreen({ song }: { song: Song }) {
   const recordBest = useStore((s) => s.recordBest);
   useEffect(() => {
     if (phase !== "finished" || !score) return;
-    recordBest(song.id, {
+    recordBest(piece.id, {
       accuracy: score.accuracy,
       score: score.score,
       grade: gradeFor(score.accuracy),
       date: new Date().toISOString(),
     });
-  }, [phase, score, recordBest, song.id]);
+  }, [phase, score, recordBest, piece.id]);
 
   const playing = phase === "countin" || phase === "playing";
   const midis = useMemo(() => playNotes(chart).map((n) => n.midi), [chart]);
@@ -235,7 +271,7 @@ function PlayScreen({ song }: { song: Song }) {
         {phase === "ready" && (
           <Overlay>
             <Rehearsal
-              song={song}
+              level={piece.level}
               chart={chart}
               midis={midis}
               partials={partials}

@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import type { AudioStatus } from "../../audio/engine";
-import type { Chart, Song } from "../../core/chart";
+import type { Chart } from "../../core/chart";
 import { defaultSpelling, noteName, type Midi } from "../../core/music";
 import { hex, PARTIAL_COLORS } from "../../render/palette";
 import { useStore, type Best } from "../store";
@@ -13,7 +13,8 @@ import { Kbd, LevelValves, PrimaryButton, Segmented, Toggle } from "../ui";
 import { percent } from "./format";
 
 interface Props {
-  song: Song;
+  /** Só peça do catálogo tem nível. */
+  level?: 1 | 2 | 3;
   chart: Chart;
   /** Notas escritas da peça (pra mostrar a extensão). */
   midis: readonly Midi[];
@@ -24,7 +25,7 @@ interface Props {
   onStart: () => void;
 }
 
-export function Rehearsal({ song, chart, midis, partials, best, audio, onStart }: Props) {
+export function Rehearsal({ level, chart, midis, partials, best, audio, onStart }: Props) {
   const { speed, metronome, showNames, autoArticulation, nomenclature, seenIntro, update } = useStore();
   const [howOpen, setHowOpen] = useState(!seenIntro);
   const name = (midi: Midi) => noteName(defaultSpelling(midi), { nomenclature, withOctave: true });
@@ -41,7 +42,7 @@ export function Rehearsal({ song, chart, midis, partials, best, audio, onStart }
             {name(Math.max(...midis))}
           </p>
         </div>
-        <LevelValves level={song.level} />
+        {level && <LevelValves level={level} />}
       </div>
 
       <div className="mt-6 space-y-1 border-t border-line/70 pt-5">

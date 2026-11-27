@@ -1,15 +1,13 @@
-/** Tela inicial: escolher a peça. */
+/** Tela inicial: escolher a peça (do repertório ou importada). */
 import { useEffect } from "react";
 import { Link } from "react-router";
 import { chartOf, playNotes, SONGS } from "../core/chart";
 import { defaultSpelling, noteName } from "../core/music";
+import { SavedScores } from "./library/SavedScores";
 import { useStore } from "./store";
 import { LevelValves, ValvesMark } from "./ui";
 
 export function Library() {
-  const bests = useStore((s) => s.bests);
-  const nomenclature = useStore((s) => s.nomenclature);
-
   // Adianta o download da tela de jogo enquanto a pessoa escolhe a peça.
   useEffect(() => {
     const id = setTimeout(() => void import("./Play"), 400);
@@ -33,7 +31,30 @@ export function Library() {
         </p>
       </section>
 
-      <ol className="mt-12 divide-y divide-line border-y border-line">
+      <SavedScores catalog={<Catalog />} />
+
+      <footer className="mt-16 text-[13px] leading-relaxed text-muted">
+        Samples de trompete:{" "}
+        <a className="underline decoration-line underline-offset-2 hover:text-cream" href="https://github.com/nbrosowsky/tonejs-instruments">
+          tonejs-instruments
+        </a>{" "}
+        (CC BY 3.0).
+      </footer>
+    </div>
+  );
+}
+
+/** Peças que vêm com o jogo (domínio público, escritas pra trompete). */
+function Catalog() {
+  const bests = useStore((s) => s.bests);
+  const nomenclature = useStore((s) => s.nomenclature);
+
+  return (
+    <section aria-labelledby="repertorio" className="mt-14">
+      <h2 id="repertorio" className="font-display text-2xl font-bold tracking-tight text-cream">
+        Repertório
+      </h2>
+      <ol className="mt-5 divide-y divide-line border-y border-line">
         {SONGS.map((song) => {
           const chart = chartOf(song);
           const notes = playNotes(chart);
@@ -51,9 +72,7 @@ export function Library() {
                   <span className="block font-display text-xl font-semibold text-cream group-hover:text-brass-bright">
                     {chart.title}
                   </span>
-                  <span className="mt-0.5 block text-[14px] text-muted">
-                    {chart.composer}
-                  </span>
+                  <span className="mt-0.5 block text-[14px] text-muted">{chart.composer}</span>
                 </span>
                 <span className="hidden text-[14px] text-muted sm:block">
                   {chart.meter.beats}/{chart.meter.unit}, {chart.bpm} bpm
@@ -73,14 +92,6 @@ export function Library() {
           );
         })}
       </ol>
-
-      <footer className="mt-16 text-[13px] leading-relaxed text-muted">
-        Samples de trompete:{" "}
-        <a className="underline decoration-line underline-offset-2 hover:text-cream" href="https://github.com/nbrosowsky/tonejs-instruments">
-          tonejs-instruments
-        </a>{" "}
-        (CC BY 3.0).
-      </footer>
-    </div>
+    </section>
   );
 }

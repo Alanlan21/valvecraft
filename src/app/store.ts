@@ -33,6 +33,8 @@ interface Store extends Settings {
   bests: Record<string, Best>;
   update: (patch: Partial<Settings>) => void;
   recordBest: (songId: string, best: Best) => void;
+  /** Partitura removida: o recorde vai junto. */
+  forgetBest: (songId: string) => void;
 }
 
 const DEFAULTS: Settings = {
@@ -73,6 +75,13 @@ export const useStore = create<Store>()(
           if (previous && previous.accuracy >= best.accuracy) return state;
           return { bests: { ...state.bests, [songId]: best } };
         }),
+      forgetBest: (songId) =>
+        set((state) => {
+          if (!(songId in state.bests)) return state;
+          const bests = { ...state.bests };
+          delete bests[songId];
+          return { bests };
+        }),
     }),
     {
       name: "valvecraft:v2",
@@ -80,9 +89,10 @@ export const useStore = create<Store>()(
       storage: createJSONStorage(() => localStorage),
       // Só dados vão pro storage; as ações são recriadas.
       partialize: (state) => {
-        const { update, recordBest, ...data } = state;
+        const { update, recordBest, forgetBest, ...data } = state;
         void update;
         void recordBest;
+        void forgetBest;
         return data;
       },
     },
