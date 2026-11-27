@@ -1,5 +1,5 @@
 /** Peças de interface reaproveitadas pelas telas. */
-import { useId, type ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 /** Marca: as três válvulas (a do meio mais alta), do WIP de identidade. */
 export function ValvesMark({ size = 32, className = "" }: { size?: number; className?: string }) {
@@ -121,5 +121,30 @@ export function Kbd({ children }: { children: ReactNode }) {
     <kbd className="inline-flex min-w-7 items-center justify-center rounded-md border border-line bg-lane px-1.5 py-0.5 text-[13px] font-semibold text-cream shadow-[0_2px_0_var(--color-line)]">
       {children}
     </kbd>
+  );
+}
+
+/** Ação principal da tela: latão, com "degrau" de botão de verdade. */
+export function PrimaryButton({ children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={`rounded-lg bg-brass px-5 py-2.5 text-[15px] font-semibold text-night shadow-[0_3px_0_var(--color-brass-dim)] transition-transform hover:bg-brass-bright active:translate-y-0.5 disabled:opacity-60 ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function SecondaryButton({ children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={`rounded-lg border border-line px-5 py-2.5 text-[15px] text-cream hover:bg-lane ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
   );
 }

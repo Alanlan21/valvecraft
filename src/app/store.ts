@@ -18,6 +18,8 @@ export interface Settings {
   latencyMs: number;
   /** 0.5 a 1. */
   speed: number;
+  /** Já começou alguma partida: o "Como tocar" do ensaio passa a vir recolhido. */
+  seenIntro: boolean;
 }
 
 export interface Best {
@@ -41,6 +43,7 @@ const DEFAULTS: Settings = {
   autoArticulation: false,
   latencyMs: 0,
   speed: 1,
+  seenIntro: false,
 };
 
 /** Lê as chaves da v1 (valores salvos como JSON). */

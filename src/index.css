@@ -30,6 +30,17 @@
 
   --font-display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
   --font-sans: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+
+  /* Combo subindo: o número "bate" e assenta, como um acento na música. */
+  --animate-pop: pop 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  @keyframes pop {
+    0% {
+      transform: scale(1.22);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
 }
 
 html,
@@ -100,9 +111,4 @@ body {
 .staff .is-miss text {
   fill: var(--color-miss) !important;
   stroke: var(--color-miss) !important;
-}
-
-/* As notas nascem do escuro: a pista some em degradê no topo, sobre qualquer fundo. */
-.field-fade {
-  mask-image: linear-gradient(to bottom, transparent 0, #000 7rem);
 }
