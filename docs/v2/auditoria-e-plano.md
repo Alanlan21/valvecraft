@@ -27,7 +27,7 @@ Decisão: usar a v1 só como referência e construir o jogo novo direto, com pes
 | Espaço depois de clicar num ajuste começa a partida | `be1c013` |
 | Tela de jogo sob demanda (primeira tela com ~90 KB gzip) | `9d74edf` |
 
-Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 125 testes no total; robô de ponta a ponta (Playwright) tocando Ode à Alegria, Parabéns, Ritmo com Sol aberto e Jingle Bells com erros plantados: cada erro plantado vira o julgamento esperado e nenhum outro aparece.
+Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 125 testes no total; robô de ponta a ponta (Playwright) tocando Ode à Alegria, Parabéns, Ritmo com Sol aberto e Jingle Bells com erros plantados (atraso, adiantado, dedilhado errado, nota pulada): cada um vira o julgamento esperado.
 
 #### Como o jogo responde às três reclamações
 
@@ -45,7 +45,7 @@ Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 125
 - **Pauta em VexFlow 5** com a Bravura embutida (`vexflow/bravura`): um compasso por pauta, cursor que rola com a música e notas marcadas ao vivo.
 - **Pista e pauta juntas**, como o "Sheet Hero" do Sightread: a pista ensina dedilhado e tempo, a pauta ensina leitura. Fonte: [Sightread](https://synthesia-clone.pages.dev/about).
 - **Cor = parcial** (região de embocadura), como no canal de referência. Nota aberta tem corpo vazado: nenhuma válvula, só o sopro.
-- **Resto da base:** conteúdo em ABC, Tone.js só pro sampler, zustand com persist (lendo as chaves da v1), HashRouter (funciona em qualquer hospedagem estática).
+- **Resto da base:** conteúdo em ABC, Tone.js só pro sampler, zustand com persist (aproveita da v1 o tipo de trompete e a nomenclatura), HashRouter (funciona em qualquer hospedagem estática).
 
 #### O que ficou de fora (próximos passos, em ordem)
 
