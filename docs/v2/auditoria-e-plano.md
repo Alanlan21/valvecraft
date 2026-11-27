@@ -26,8 +26,10 @@ Decisão: usar a v1 só como referência e construir o jogo novo direto, com pes
 | Telas novas e saída da v1 | `90aedd8` |
 | Espaço depois de clicar num ajuste começa a partida | `be1c013` |
 | Tela de jogo sob demanda (primeira tela com ~90 KB gzip) | `9d74edf` |
+| Som no Firefox: sampler próprio em Web Audio, Tone.js fora; jogo segue sem som se o navegador não liberar o áudio | `212fb19` |
+| Ataque casa com a nota pelo dedilhado antes do tempo (passagens rápidas) | `3727496` |
 
-Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 125 testes no total; robô de ponta a ponta (Playwright) tocando Ode à Alegria, Parabéns, Ritmo com Sol aberto e Jingle Bells com erros plantados (atraso, adiantado, dedilhado errado, nota pulada): cada um vira o julgamento esperado.
+Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 127 testes no total; robô de ponta a ponta (Playwright, no Chrome e no Firefox) tocando Ode à Alegria, Parabéns, Ritmo com Sol aberto e Jingle Bells com erros plantados (atraso, adiantado, dedilhado errado, nota pulada): cada um vira o julgamento esperado.
 
 #### Como o jogo responde às três reclamações
 
@@ -45,7 +47,8 @@ Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 125
 - **Pauta em VexFlow 5** com a Bravura embutida (`vexflow/bravura`): um compasso por pauta, cursor que rola com a música e notas marcadas ao vivo.
 - **Pista e pauta juntas**, como o "Sheet Hero" do Sightread: a pista ensina dedilhado e tempo, a pauta ensina leitura. Fonte: [Sightread](https://synthesia-clone.pages.dev/about).
 - **Cor = parcial** (região de embocadura), como no canal de referência. Nota aberta tem corpo vazado: nenhuma válvula, só o sopro.
-- **Resto da base:** conteúdo em ABC, Tone.js só pro sampler, zustand com persist (aproveita da v1 o tipo de trompete e a nomenclatura), HashRouter (funciona em qualquer hospedagem estática).
+- **Sampler próprio em Web Audio:** a amostra mais próxima tocada com outra velocidade, como o Sampler do Tone.js faz. O Tone saiu porque no Firefox ele recusa um AudioContext nativo ("param must be an AudioParam") e o som nunca carregava.
+- **Resto da base:** conteúdo em ABC, zustand com persist (aproveita da v1 o tipo de trompete e a nomenclatura), HashRouter (funciona em qualquer hospedagem estática).
 
 #### O que ficou de fora (próximos passos, em ordem)
 
@@ -57,7 +60,7 @@ Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 125
 6. **Repertório:** as 10 peças da v1 com ritmo real, mais cantigas de domínio público.
 7. **Peso:** o VexFlow com a fonte embutida tem ~470 KB gzip, baixado só na tela de jogo.
 
-As seções depois do Status são a auditoria original. Conceitos e achados continuam valendo. Onde a virada mudou uma decisão: pista em PixiJS (não Canvas 2D), metrônomo direto no `AudioContext` (não no Transport do Tone), sem Dexie por enquanto e duas telas (Biblioteca e Jogo) em vez de cinco.
+As seções depois do Status são a auditoria original. Conceitos e achados continuam valendo. Onde a virada mudou uma decisão: pista em PixiJS (não Canvas 2D), sem Tone.js (sampler e metrônomo direto no `AudioContext`), sem Dexie por enquanto e duas telas (Biblioteca e Jogo) em vez de cinco.
 
 ### 26/11/2026, tarde · Fases 0 e 1
 
