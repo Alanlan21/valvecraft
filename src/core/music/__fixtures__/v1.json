@@ -1,0 +1,745 @@
+{
+ "source": "v1 main@aed2b84 (src/data/fingeringMap.ts, src/utils/noteUtils.ts)",
+ "fingerings": [
+  {
+   "id": "F#3",
+   "valves": [
+    true,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "Gb3",
+   "valves": [
+    true,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "G3",
+   "valves": [
+    true,
+    false,
+    true
+   ],
+   "slide": true
+  },
+  {
+   "id": "G#3",
+   "valves": [
+    false,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "Ab3",
+   "valves": [
+    false,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "A3",
+   "valves": [
+    true,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "Bb3",
+   "valves": [
+    true,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "B3",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "C4",
+   "valves": [
+    false,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "C#4",
+   "valves": [
+    true,
+    true,
+    true
+   ],
+   "slide": true
+  },
+  {
+   "id": "Db4",
+   "valves": [
+    true,
+    true,
+    true
+   ],
+   "slide": true
+  },
+  {
+   "id": "D4",
+   "valves": [
+    true,
+    false,
+    true
+   ],
+   "slide": true
+  },
+  {
+   "id": "Eb4",
+   "valves": [
+    false,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "D#4",
+   "valves": [
+    false,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "E4",
+   "valves": [
+    true,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "F4",
+   "valves": [
+    true,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "F#4",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "Gb4",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "G4",
+   "valves": [
+    false,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "G#4",
+   "valves": [
+    false,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "Ab4",
+   "valves": [
+    false,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "A4",
+   "valves": [
+    true,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "Bb4",
+   "valves": [
+    true,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "B4",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "C5",
+   "valves": [
+    false,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "C#5",
+   "valves": [
+    true,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "Db5",
+   "valves": [
+    true,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "D5",
+   "valves": [
+    true,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "Eb5",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "D#5",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "E5",
+   "valves": [
+    false,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "F5",
+   "valves": [
+    true,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "F#5",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "Gb5",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "G5",
+   "valves": [
+    false,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "G#5",
+   "valves": [
+    false,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "Ab5",
+   "valves": [
+    false,
+    true,
+    true
+   ],
+   "slide": false
+  },
+  {
+   "id": "A5",
+   "valves": [
+    true,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "A#5",
+   "valves": [
+    true,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "Bb5",
+   "valves": [
+    true,
+    false,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "B5",
+   "valves": [
+    false,
+    true,
+    false
+   ],
+   "slide": false
+  },
+  {
+   "id": "C6",
+   "valves": [
+    false,
+    false,
+    false
+   ],
+   "slide": false
+  }
+ ],
+ "canonical": [
+  "F#3",
+  "G3",
+  "Ab3",
+  "A3",
+  "Bb3",
+  "B3",
+  "C4",
+  "C#4",
+  "D4",
+  "Eb4",
+  "E4",
+  "F4",
+  "F#4",
+  "G4",
+  "Ab4",
+  "A4",
+  "Bb4",
+  "B4",
+  "C5",
+  "C#5",
+  "D5",
+  "Eb5",
+  "E5",
+  "F5",
+  "F#5",
+  "G5",
+  "Ab5",
+  "A5",
+  "Bb5",
+  "B5",
+  "C6"
+ ],
+ "names": {
+  "F#3": {
+   "anglo": "F#",
+   "latin": "Fá#"
+  },
+  "Gb3": {
+   "anglo": "Gb",
+   "latin": "Solb"
+  },
+  "G3": {
+   "anglo": "G",
+   "latin": "Sol"
+  },
+  "G#3": {
+   "anglo": "G#",
+   "latin": "Sol#"
+  },
+  "Ab3": {
+   "anglo": "Ab",
+   "latin": "Láb"
+  },
+  "A3": {
+   "anglo": "A",
+   "latin": "Lá"
+  },
+  "Bb3": {
+   "anglo": "Bb",
+   "latin": "Sib"
+  },
+  "B3": {
+   "anglo": "B",
+   "latin": "Si"
+  },
+  "C4": {
+   "anglo": "C",
+   "latin": "Dó"
+  },
+  "C#4": {
+   "anglo": "C#",
+   "latin": "Dó#"
+  },
+  "Db4": {
+   "anglo": "Db",
+   "latin": "Réb"
+  },
+  "D4": {
+   "anglo": "D",
+   "latin": "Ré"
+  },
+  "Eb4": {
+   "anglo": "Eb",
+   "latin": "Mib"
+  },
+  "D#4": {
+   "anglo": "D#",
+   "latin": "Ré#"
+  },
+  "E4": {
+   "anglo": "E",
+   "latin": "Mi"
+  },
+  "F4": {
+   "anglo": "F",
+   "latin": "Fá"
+  },
+  "F#4": {
+   "anglo": "F#",
+   "latin": "Fá#"
+  },
+  "Gb4": {
+   "anglo": "Gb",
+   "latin": "Solb"
+  },
+  "G4": {
+   "anglo": "G",
+   "latin": "Sol"
+  },
+  "G#4": {
+   "anglo": "G#",
+   "latin": "Sol#"
+  },
+  "Ab4": {
+   "anglo": "Ab",
+   "latin": "Láb"
+  },
+  "A4": {
+   "anglo": "A",
+   "latin": "Lá"
+  },
+  "Bb4": {
+   "anglo": "Bb",
+   "latin": "Sib"
+  },
+  "B4": {
+   "anglo": "B",
+   "latin": "Si"
+  },
+  "C5": {
+   "anglo": "C",
+   "latin": "Dó"
+  },
+  "C#5": {
+   "anglo": "C#",
+   "latin": "Dó#"
+  },
+  "Db5": {
+   "anglo": "Db",
+   "latin": "Réb"
+  },
+  "D5": {
+   "anglo": "D",
+   "latin": "Ré"
+  },
+  "Eb5": {
+   "anglo": "Eb",
+   "latin": "Mib"
+  },
+  "D#5": {
+   "anglo": "D#",
+   "latin": "Ré#"
+  },
+  "E5": {
+   "anglo": "E",
+   "latin": "Mi"
+  },
+  "F5": {
+   "anglo": "F",
+   "latin": "Fá"
+  },
+  "F#5": {
+   "anglo": "F#",
+   "latin": "Fá#"
+  },
+  "Gb5": {
+   "anglo": "Gb",
+   "latin": "Solb"
+  },
+  "G5": {
+   "anglo": "G",
+   "latin": "Sol"
+  },
+  "G#5": {
+   "anglo": "G#",
+   "latin": "Sol#"
+  },
+  "Ab5": {
+   "anglo": "Ab",
+   "latin": "Láb"
+  },
+  "A5": {
+   "anglo": "A",
+   "latin": "Lá"
+  },
+  "A#5": {
+   "anglo": "A#",
+   "latin": "Lá#"
+  },
+  "Bb5": {
+   "anglo": "Bb",
+   "latin": "Sib"
+  },
+  "B5": {
+   "anglo": "B",
+   "latin": "Si"
+  },
+  "C6": {
+   "anglo": "C",
+   "latin": "Dó"
+  }
+ },
+ "enharmonics": {
+  "F#3": null,
+  "G3": null,
+  "Ab3": "G#3",
+  "A3": null,
+  "Bb3": null,
+  "B3": null,
+  "C4": null,
+  "C#4": "Db4",
+  "D4": null,
+  "Eb4": "D#4",
+  "E4": null,
+  "F4": null,
+  "F#4": "Gb4",
+  "G4": null,
+  "Ab4": "G#4",
+  "A4": null,
+  "Bb4": null,
+  "B4": null,
+  "C5": null,
+  "C#5": "Db5",
+  "D5": null,
+  "Eb5": "D#5",
+  "E5": null,
+  "F5": null,
+  "F#5": "Gb5",
+  "G5": null,
+  "Ab5": null,
+  "A5": null,
+  "Bb5": null,
+  "B5": null,
+  "C6": null
+ },
+ "frequencies": {
+  "F#3": {
+   "Bb": 165,
+   "C": 185
+  },
+  "G3": {
+   "Bb": 175,
+   "C": 196
+  },
+  "Ab3": {
+   "Bb": 185,
+   "C": 208
+  },
+  "A3": {
+   "Bb": 196,
+   "C": 220
+  },
+  "Bb3": {
+   "Bb": 208,
+   "C": 233
+  },
+  "B3": {
+   "Bb": 220,
+   "C": 247
+  },
+  "C4": {
+   "Bb": 233,
+   "C": 262
+  },
+  "C#4": {
+   "Bb": 247,
+   "C": 277
+  },
+  "D4": {
+   "Bb": 262,
+   "C": 294
+  },
+  "Eb4": {
+   "Bb": 277,
+   "C": 311
+  },
+  "E4": {
+   "Bb": 294,
+   "C": 330
+  },
+  "F4": {
+   "Bb": 311,
+   "C": 349
+  },
+  "F#4": {
+   "Bb": 330,
+   "C": 370
+  },
+  "G4": {
+   "Bb": 349,
+   "C": 392
+  },
+  "Ab4": {
+   "Bb": 370,
+   "C": 415
+  },
+  "A4": {
+   "Bb": 392,
+   "C": 440
+  },
+  "Bb4": {
+   "Bb": 415,
+   "C": 466
+  },
+  "B4": {
+   "Bb": 440,
+   "C": 494
+  },
+  "C5": {
+   "Bb": 466,
+   "C": 523
+  },
+  "C#5": {
+   "Bb": 494,
+   "C": 554
+  },
+  "D5": {
+   "Bb": 523,
+   "C": 587
+  },
+  "Eb5": {
+   "Bb": 554,
+   "C": 622
+  },
+  "E5": {
+   "Bb": 587,
+   "C": 659
+  },
+  "F5": {
+   "Bb": 622,
+   "C": 698
+  },
+  "F#5": {
+   "Bb": 659,
+   "C": 740
+  },
+  "G5": {
+   "Bb": 698,
+   "C": 784
+  },
+  "Ab5": {
+   "Bb": 740,
+   "C": 831
+  },
+  "A5": {
+   "Bb": 784,
+   "C": 880
+  },
+  "Bb5": {
+   "Bb": 831,
+   "C": 932
+  },
+  "B5": {
+   "Bb": 880,
+   "C": 988
+  },
+  "C6": {
+   "Bb": 932,
+   "C": 1047
+  }
+ }
+}
