@@ -6,6 +6,22 @@
 
 ## Status
 
+### 27/11/2026, tarde · ligado e sopro automático
+
+Reclamação do Alan depois de tocar: uma tecla de sopro por nota pesa nas peças maiores, e o sopro automático duplicava som e jogava esquisito.
+
+| Entrega | Commit |
+|---|---|
+| Nota ligada com o ar segurado; sopro automático refeito; entrada resolvida em ordem de tempo | `c65882f` |
+| "Como tocar" explica o ligado; recorde do automático à parte | `18200b0` |
+
+- **Ligado, como o hammer-on do Guitar Hero:** com o Espaço segurado, trocar pro dedilhado que a próxima nota pede, no tempo dela, toca a nota. Mesmo dedilhado de novo pede outro sopro, como no trompete. Na partitura importada (85 notas a 130 bpm), tocando ligado bastam 4 sopros; na Ode à Alegria, 10 de 30.
+- **Dedo fora disso não toca nada.** Movimento de dedo com o ar passando que não é a próxima nota, no tempo dela, é preparação. Some a nota fantasma da troca de 1-2 pra 2-3, e quem prepara cedo (o anel aparece um tempo e meio antes) e dá língua no tempo continua valendo.
+- **Causa do som duplicado:** o automático antigo atacava a cada mudança de válvula, e os dedos nunca mudam juntos. Agora o jogo dá o ar durante as notas e a língua no começo de cada uma, se os dedos estão certos; dedo atrasado toca a nota quando chega. Nota aberta não pede mais Espaço.
+- **Recorde do automático separado:** é outra dificuldade (antecipar os dedos não custa nada).
+
+Robô no Firefox, quatro jeitos de tocar (prepara cedo soprando, destacado, ligado, automático) em Ode à Alegria, Parabéns, Jingle Bells e na partitura importada: um som por nota, 100% sem erro plantado; atraso plantado vira ótimo, dedilhado errado vira erro. 175 testes.
+
 ### 27/11/2026 · Músicas novas (passo 2 do roteiro)
 
 Partitura de fora entra no jogo: importar o `.mxl` ou `.musicxml` na biblioteca, conferir, tocar. Testado com a partitura que o Alan exportou do MuseScore (arquivo dele, com direito autoral: fica fora do repositório; os testes usam MusicXML sintético).
@@ -86,7 +102,7 @@ Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 127
 
 1. **Calibração assistida.** Hoje é um controle deslizante em Ajustes; falta a tela "bata junto com o clique".
 2. **Toque no celular.** Sem controles de toque ainda; abaixo de 1024 px só aparecem a pista e a pauta.
-3. **Legato.** Mudar as válvulas com o sopro segurado não toca a próxima nota (precisa rearticular). É escolha didática, pode virar opção.
+3. **Legato:** feito em 27/11 (`c65882f`). Falta mostrar na pista quais notas pedem língua nova (mesmo dedilhado ou depois de pausa) e ler a ligadura de expressão da partitura.
 4. **Modos Leitura e Dedilhado** (as outras células da matriz da seção 3.1) e o modo espera.
 5. **Progresso como log** (seção 4.4). Hoje só existe o recorde de precisão por peça.
 6. **Repertório:** as 10 peças da v1 com ritmo real, mais cantigas de domínio público.
