@@ -2,11 +2,66 @@
 
 > **Base analisada (26/11/2026):** `main` em `aed2b84` (6.567 linhas TS/TSX, lidas inteiras), o WIP local não commitado de 17/05/2026 (divisão de settings, tokens `@theme`, assets da marca) e o protótipo `feat/valve-highway` (aprovado como protótipo).
 > **Escopo:** conceitos, arquitetura, pedagogia e game design. Visual fica no nível de direção: a identidade (dourado, superfícies escuras, logo das válvulas) já existe e é mantida.
-> **Natureza:** é um plano. Nada aqui foi executado na `main`.
+> **Natureza:** começou como plano. Depois do primeiro teste virou reconstrução do zero no branch `v2` (ver Status). A `main` continua intocada.
 
 ## Status
 
-**26/11/2026 · Fases 0 e 1 concluídas** no branch `v2` (local, worktree `E:\Workspaces VScode\Valvecraft-v2`; ainda não publicado no GitHub).
+### 26/11/2026, noite · virada: jogo novo do zero
+
+O teste das Fases 0 e 1 reprovou a jogabilidade: não dava pra saber a hora de apertar, não havia retorno de precisão, o Ré (1-3) não contava e a tela era feia. Dois motivos:
+
+- **O que foi testado era o protótipo** (`feat/valve-highway`, servido na porta 5174, feito em cima da `main`). Lá o Ré4 ainda exigia o slide (Shift), que é o achado A3. A correção do `v2` nunca tinha sido servida.
+- **O caminho incremental não mudava nada visível.** O `v2` ainda rodava as telas da v1 com o núcleo novo por baixo.
+
+Decisão: usar a v1 só como referência e construir o jogo novo direto, com pesquisa própria. A v1 saiu do branch. O que ficou dela: o núcleo musical (Fase 1), a tabela de dedilhados validada, os ids das peças e as chaves do localStorage.
+
+| Entrega | Commit |
+|---|---|
+| Paridade com a v1 congelada em fixture (o teste sobrevive à v1) | `df565cd` |
+| Partituras em ABC: parser, charts, 8 peças em 3 níveis | `9252f97` |
+| Motor: entrada (válvulas + sopro), juiz por ataque, placar | `7f42364` |
+| Áudio: relógio do AudioContext, sampler local, metrônomo | `09fc504` |
+| Desenho: pista em PixiJS 8, pauta em VexFlow 5 | `2934123` |
+| Sessão de jogo: contagem, som que segue o dedilhado, pausa | `91d4d43` |
+| Telas novas e saída da v1 | `90aedd8` |
+| Espaço depois de clicar num ajuste começa a partida | `be1c013` |
+| Tela de jogo sob demanda (primeira tela com ~90 KB gzip) | `9d74edf` |
+
+Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 125 testes no total; robô de ponta a ponta (Playwright) tocando Ode à Alegria, Parabéns, Ritmo com Sol aberto e Jingle Bells com erros plantados: cada erro plantado vira o julgamento esperado e nenhum outro aparece.
+
+#### Como o jogo responde às três reclamações
+
+1. **Quando apertar.** As notas descem até uma linha. Um anel fecha em volta de cada válvula pedida no último tempo e meio; a barra de sopro enche no último tempo e fecha no instante exato; a linha acende quando a nota chega. Antes de começar, contagem grande (respeita a anacruse) e metrônomo.
+2. **Quanto errou.** Cada ataque mostra o julgamento e os ms ("Perfeito, 12 ms tarde"). Um medidor embaixo da pista marca cada ataque e a média, como o hit error meter do osu!. O placar mostra a tendência ao vivo e o resultado diz se você adianta ou atrasa (e sugere calibrar a latência quando a média passa de 30 ms).
+3. **Ré e companhia.** O juiz usa o núcleo: Ré4 é 1-3, slide é dica e nunca requisito, e os alternativos (3 no lugar de 1-2 etc.) valem.
+
+#### Decisões da pesquisa
+
+- **Tempo pelo relógio de áudio.** Desenho, metrônomo e juiz leem o mesmo "agora": o relógio do `AudioContext` mapeado pro relógio da página com `getOutputTimestamp()`, que já desconta a latência de saída. Metrônomo agendado à frente, no padrão "A tale of two clocks". A tecla vale pelo `timeStamp` do evento, não pela hora em que o código rodou. A calibração mexe só na entrada. Fontes: [A tale of two clocks](https://web.dev/articles/audio-scheduling), [MDN, getOutputTimestamp](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/getOutputTimestamp).
+- **Válvulas preparam, sopro ataca.** Como trastes e palheta no Guitar Hero, e fiel ao trompete (dedos preparam, língua dispara). Teclas de um acorde chegam com alguns ms de diferença: 25 ms de tolerância juntam tudo num ataque só. Segurar válvulas sem soprar não pontua.
+- **Janelas em ms, não em fração de tempo:** 40, 80, 130 e 180 ms (perfeito, ótimo, bom, limite do erro). A dificuldade não muda com o andamento.
+- **Precisão em dois números, como no osu!:** média (tendência: cedo ou tarde) e variação típica (consistência). São coisas diferentes, e cada uma pede uma correção diferente. Fonte: [osu! wiki, Unstable rate](https://osu.ppy.sh/wiki/no/Gameplay/Unstable_rate).
+- **Pista em PixiJS 8 (WebGL)** em vez de DOM ou Canvas 2D: brilho por filtro, partículas e 60 fps sem passar pelo React a cada quadro. Fonte: [PixiJS, renderers](https://pixijs.com/8.x/guides/components/renderers).
+- **Pauta em VexFlow 5** com a Bravura embutida (`vexflow/bravura`): um compasso por pauta, cursor que rola com a música e notas marcadas ao vivo.
+- **Pista e pauta juntas**, como o "Sheet Hero" do Sightread: a pista ensina dedilhado e tempo, a pauta ensina leitura. Fonte: [Sightread](https://synthesia-clone.pages.dev/about).
+- **Cor = parcial** (região de embocadura), como no canal de referência. Nota aberta tem corpo vazado: nenhuma válvula, só o sopro.
+- **Resto da base:** conteúdo em ABC, Tone.js só pro sampler, zustand com persist (lendo as chaves da v1), HashRouter (funciona em qualquer hospedagem estática).
+
+#### O que ficou de fora (próximos passos, em ordem)
+
+1. **Calibração assistida.** Hoje é um controle deslizante em Ajustes; falta a tela "bata junto com o clique".
+2. **Toque no celular.** Sem controles de toque ainda; abaixo de 1024 px só aparecem a pista e a pauta.
+3. **Legato.** Mudar as válvulas com o sopro segurado não toca a próxima nota (precisa rearticular). É escolha didática, pode virar opção.
+4. **Modos Leitura e Dedilhado** (as outras células da matriz da seção 3.1) e o modo espera.
+5. **Progresso como log** (seção 4.4). Hoje só existe o recorde de precisão por peça.
+6. **Repertório:** as 10 peças da v1 com ritmo real, mais cantigas de domínio público.
+7. **Peso:** o VexFlow com a fonte embutida tem ~470 KB gzip, baixado só na tela de jogo.
+
+As seções depois do Status são a auditoria original. Conceitos e achados continuam valendo. Onde a virada mudou uma decisão: pista em PixiJS (não Canvas 2D), metrônomo direto no `AudioContext` (não no Transport do Tone), sem Dexie por enquanto e duas telas (Biblioteca e Jogo) em vez de cinco.
+
+### 26/11/2026, tarde · Fases 0 e 1
+
+Concluídas no branch `v2` (local, worktree `E:\Workspaces VScode\Valvecraft-v2`; ainda não publicado no GitHub).
 
 | Fase | Situação | Commits |
 |---|---|---|
@@ -24,11 +79,11 @@ Decidido na execução:
 - **Testes:** 56 (52 do núcleo, incluindo paridade com o código real da v1, e 4 da ponte). Mutação de dado confirmada: dedilhado impossível quebra no carregamento; dedilhado possível mas diferente da v1 quebra a paridade.
 - **Verificado no PC do Alan** (Windows, Node 22.17): `npm run check` e `npm run build` verdes.
 
-Pendências conhecidas:
+Pendências que havia nessa etapa:
 
-- 14 avisos de lint em arquivos da v1 (somem com ela).
-- Bundle: 545 kB de app + 980 kB de VexFlow. Resolver na Fase 3 (VexFlow 5 + carregamento sob demanda).
-- Ambiente local com `omit=dev` e `NODE_ENV=production` globais no npm: os comandos e o CI usam `npm ci --include=dev`.
+- 14 avisos de lint em arquivos da v1. Resolvido: sumiram com ela.
+- Bundle: 545 kB de app + 980 kB de VexFlow. Resolvido em parte: VexFlow 5 e a tela de jogo sob demanda (a biblioteca abre com ~90 KB gzip).
+- Ambiente local com `omit=dev` e `NODE_ENV=production` globais no npm: os comandos e o CI usam `npm ci --include=dev`. Continua valendo.
 
 ## Resumo
 
