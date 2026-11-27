@@ -16,6 +16,25 @@ import { Kbd, Segmented, Toggle, ValvesMark } from "./ui";
 /** J K L (mão direita, como no trompete) e Q W E como alternativa. */
 const VALVE_KEYS: Record<string, ValveNumber> = { KeyJ: 1, KeyK: 2, KeyL: 3, KeyQ: 1, KeyW: 2, KeyE: 3 };
 
+/**
+ * Espaço e Enter também acionam o controle focado (botão, chave liga/desliga).
+ * Se o foco chegou pelo teclado (Tab), a tecla é do controle. Se sobrou de um
+ * clique, o controle solta o foco e a tecla volta pro jogo: clicar em "Sopro
+ * automático" e depois apertar Espaço tem que começar a partida, não desligar
+ * a opção. (`:focus-visible` não serve aqui: clicar no rótulo de uma chave
+ * conta como foco "visível" no Chrome.)
+ */
+function keyBelongsToControl(e: KeyboardEvent, focusFromPointer: boolean): boolean {
+  const target = e.target;
+  if (!(target instanceof HTMLElement) || target === document.body) return false;
+  if (target.closest("dialog")) return true;
+  if (e.code !== "Space" && e.code !== "Enter") return false;
+  const activatable = target.matches("button, a[href], summary, input[type=checkbox], input[type=radio]");
+  if (activatable && !focusFromPointer) return true;
+  target.blur();
+  return false;
+}
+
 export function Play() {
   const { id = "" } = useParams();
   const song = songById(id);
@@ -85,9 +104,12 @@ function PlayScreen({ song }: { song: Song }) {
   // Teclado: timeStamp do evento vai direto pro relógio da partida.
   useEffect(() => {
     const start = () => void sessionRef.current?.start();
+    let focusFromPointer = false;
+    const onPointer = () => (focusFromPointer = true);
     const onDown = (e: KeyboardEvent) => {
+      if (e.code === "Tab") focusFromPointer = false;
       const session = sessionRef.current;
-      if (!session || e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!session || e.metaKey || e.ctrlKey || e.altKey || keyBelongsToControl(e, focusFromPointer)) return;
       const valve = VALVE_KEYS[e.code];
       if (valve) {
         e.preventDefault();
@@ -115,10 +137,12 @@ function PlayScreen({ song }: { song: Song }) {
       else if (e.code === "Space") session.blowUp(e.timeStamp);
     };
     const onBlur = () => sessionRef.current?.pause();
+    window.addEventListener("pointerdown", onPointer, true);
     window.addEventListener("keydown", onDown);
     window.addEventListener("keyup", onUp);
     window.addEventListener("blur", onBlur);
     return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", onBlur);
