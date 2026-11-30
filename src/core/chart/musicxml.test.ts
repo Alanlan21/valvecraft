@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TRUMPET_BB, TRUMPET_C } from "../music";
 import { playNotes } from "./chart";
 import { countOutOfRange, fitRange, playableChart, suggestOctave } from "./fit";
-import { adaptPart, DEFAULT_IMPORT_BPM, importMusicXml, MusicXmlError, playOrder } from "./musicxml";
+import { accompanimentFor, adaptPart, DEFAULT_IMPORT_BPM, importMusicXml, MusicXmlError, playOrder } from "./musicxml";
 import { parseXml, XmlError } from "./xml";
 
 // ── Montadores de MusicXML sintético (divisions = 4: semínima = 4) ──────────
@@ -43,6 +43,14 @@ function score(parts: PartSpec[], header = ""): string {
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 <score-partwise version="4.0">${header}<part-list>${list}</part-list>${body}</score-partwise>`;
 }
+
+/** Nota com voz, pauta e acorde (piano a duas mãos). */
+function pn(name: string, dur: number, { voice = 1, staff = 1, chord = false, extra = "" } = {}): string {
+  const [, step, acc, octave] = /^([A-G])(#|b)?(\d)$/.exec(name)!;
+  const alter = acc === "#" ? "<alter>1</alter>" : acc === "b" ? "<alter>-1</alter>" : "";
+  return `<note>${chord ? "<chord/>" : ""}<pitch><step>${step}</step>${alter}<octave>${octave}</octave></pitch><duration>${dur}</duration>${extra}<voice>${voice}</voice><type>${TYPES[dur] ?? "quarter"}</type><staff>${staff}</staff></note>`;
+}
+const backup = (dur: number) => `<backup><duration>${dur}</duration></backup>`;
 
 const onePart = (...measures: string[]) => score([{ measures }]);
 const notesOf = (xml: string) => importMusicXml(xml).parts[0].chart.events.filter((e) => e.kind === "note");
@@ -147,6 +155,78 @@ describe("importMusicXml: o que OMR e vozes deixam", () => {
 
   it("não é MusicXML: erro claro", () => {
     expect(() => importMusicXml("<html><body/></html>")).toThrow(MusicXmlError);
+  });
+});
+
+describe("acompanhamento: todas as notas, em som real", () => {
+  it("acorde, segunda pauta e ligadura atravessando a barra", () => {
+    const piano = score([
+      {
+        name: "Piano",
+        measures: [
+          attributes() + pn("C5", 8) + pn("E5", 8, { chord: true }) + pn("G5", 8, { chord: true }) + pn("E5", 8) + backup(16) + pn("C3", 16, { voice: 5, staff: 2, extra: tieStart }),
+          pn("D5", 16) + backup(16) + pn("C3", 16, { voice: 5, staff: 2, extra: tieStop }),
+        ],
+      },
+    ]);
+    const part = importMusicXml(piano).parts[0];
+    expect(part.sounding.map((n) => [n.midi, n.start, n.duration])).toEqual([
+      [48, 0, 8],
+      [72, 0, 2],
+      [76, 0, 2],
+      [79, 0, 2],
+      [76, 2, 2],
+      [74, 4, 4],
+    ]);
+    // A linha melódica continua sendo a de cima.
+    expect(part.chart.events.flatMap((e) => (e.kind === "note" ? [e.midi] : []))).toEqual([79, 76, 74]);
+  });
+
+  it("a mesma nota em duas vozes no mesmo instante toca uma vez, a mais longa", () => {
+    const xml = onePart(attributes() + pn("E4", 8) + pn("G4", 8) + backup(16) + pn("E4", 16, { voice: 2 }));
+    expect(importMusicXml(xml).parts[0].sounding.map((n) => [n.midi, n.start, n.duration])).toEqual([
+      [64, 0, 4],
+      [67, 2, 2],
+    ]);
+  });
+
+  it("junto do jogador: as outras partes e o resto da parte dele, sem a melodia", () => {
+    const xml = score([
+      { id: "P1", name: "Trompete em Bb", measures: [attributes({ transpose: -2 }) + n("D5", 8) + pn("B4", 8, { chord: true }) + n("E5", 8), n("F5", 16)] },
+      { id: "P2", name: "Piano", measures: [attributes() + pn("C3", 16), pn("F3", 16)] },
+    ]);
+    const imported = importMusicXml(xml);
+    expect(accompanimentFor(imported, "P1").map((n) => [n.midi, n.start, n.duration])).toEqual([
+      [48, 0, 4],
+      [69, 0, 2], // Si4 escrito pro trompete em Si♭ soa Lá4
+      [53, 4, 4],
+    ]);
+    // Tocando o piano, o trompete inteiro acompanha (em som real).
+    expect(accompanimentFor(imported, "P2").map((n) => n.midi)).toEqual([69, 72, 74, 75]);
+  });
+
+  it("parte só de mão esquerda acompanha, mas não é tocável", () => {
+    const leftHand = [attributes() + '<note><rest/><duration>16</duration><voice>1</voice><staff>1</staff></note>' + backup(16) + pn("C3", 16, { voice: 5, staff: 2 })];
+    const both = importMusicXml(score([{ id: "P1", measures: [attributes() + n("C5", 16)] }, { id: "P2", name: "Piano", measures: leftHand }]));
+    expect(both.parts.map((part) => [part.id, part.playable])).toEqual([
+      ["P1", true],
+      ["P2", false],
+    ]);
+    expect(both.parts[1].sounding).toEqual([{ midi: 48, start: 0, duration: 4 }]);
+    expect(() => importMusicXml(score([{ name: "Piano", measures: leftHand }]))).toThrow(MusicXmlError);
+  });
+
+  it("repetição desdobrada vale pro acompanhamento", () => {
+    const repeat = '<barline location="right"><repeat direction="backward"/></barline>';
+    const xml = score([
+      { id: "P1", measures: [attributes() + n("C5", 16) + repeat, n("D5", 16)] },
+      { id: "P2", name: "Piano", measures: [attributes() + pn("C3", 16) + repeat, pn("G3", 16)] },
+    ]);
+    expect(accompanimentFor(importMusicXml(xml), "P1").map((n) => [n.midi, n.start])).toEqual([
+      [48, 0],
+      [48, 4],
+      [55, 8],
+    ]);
   });
 });
 
