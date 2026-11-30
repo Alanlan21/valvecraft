@@ -127,7 +127,7 @@ function PlayScreen({ piece }: { piece: Piece }) {
     staff.render(chart, { names: showNames, nomenclature });
     const session = new GameSession(
       chart,
-      { instrument: INSTRUMENTS[instrument], speed, metronome, autoArticulation, latencyMs },
+      { instrument: INSTRUMENTS[instrument], speed, metronome, autoArticulation, latencyMs, accompaniment: piece.accompaniment },
       field,
       staff,
       {
@@ -155,6 +155,17 @@ function PlayScreen({ piece }: { piece: Piece }) {
       staff.dispose();
     };
   }, [field, piece, chart, instrument, speed, metronome, autoArticulation, latencyMs, showNames, nomenclature]);
+
+  // Acompanhamento: o piano começa a baixar já no ensaio, e o volume vale na hora
+  // (mexer no volume não recria a partida).
+  const accompanied = piece.accompaniment.length > 0;
+  const accompanimentVolume = settings.accompanimentVolume;
+  useEffect(() => {
+    if (accompanied) void audio.loadPiano();
+  }, [accompanied]);
+  useEffect(() => {
+    audio.setAccompanimentVolume(accompanimentVolume);
+  }, [accompanimentVolume]);
 
   // Teclado: timeStamp do evento vai direto pro relógio da partida.
   useEffect(() => {
@@ -280,6 +291,7 @@ function PlayScreen({ piece }: { piece: Piece }) {
               partials={partials}
               best={best}
               audio={audioStatus}
+              accompanied={accompanied}
               onStart={start}
             />
           </Overlay>

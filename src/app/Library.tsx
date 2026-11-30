@@ -38,7 +38,11 @@ export function Library() {
         <a className="underline decoration-line underline-offset-2 hover:text-cream" href="https://github.com/nbrosowsky/tonejs-instruments">
           tonejs-instruments
         </a>{" "}
-        (CC BY 3.0).
+        (CC BY 3.0). Piano:{" "}
+        <a className="underline decoration-line underline-offset-2 hover:text-cream" href="https://github.com/Tonejs/audio/tree/master/salamander">
+          Salamander Grand Piano
+        </a>
+        , de Alexander Holm (CC BY 3.0).
       </footer>
     </div>
   );

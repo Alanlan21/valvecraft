@@ -18,6 +18,8 @@ export interface Settings {
   latencyMs: number;
   /** 0.5 a 1. */
   speed: number;
+  /** Volume do piano nas peças com acompanhamento, 0 (desligado) a 1. */
+  accompanimentVolume: number;
   /** Já começou alguma partida: o "Como tocar" do ensaio passa a vir recolhido. */
   seenIntro: boolean;
 }
@@ -45,6 +47,7 @@ const DEFAULTS: Settings = {
   autoArticulation: false,
   latencyMs: 0,
   speed: 1,
+  accompanimentVolume: 0.8,
   seenIntro: false,
 };
 

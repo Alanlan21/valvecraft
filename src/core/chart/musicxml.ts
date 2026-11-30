@@ -2,7 +2,10 @@
  * MusicXML (partwise) → Chart: o que o jogo sabe tocar.
  *
  * É o formato que o MuseScore exporta (e que o OMR gera), então é a porta
- * pra peças maiores. A conversão é de uma LINHA melódica por parte:
+ * pra peças maiores. Cada parte é lida de dois jeitos:
+ * - `sounding`: todas as notas (acordes, vozes, as duas pautas do piano), em
+ *   som real, pro acompanhamento;
+ * - `chart`: uma LINHA melódica, a que o jogador toca:
  * - voz principal = a primeira voz com nota na parte, só na pauta 1;
  *   outras vozes viram aviso e ficam de fora;
  * - acorde vira a nota mais aguda (a melodia, quase sempre);
@@ -25,13 +28,24 @@ export interface ImportIssue {
   readonly message: string;
 }
 
+/** Nota de qualquer voz, em som real, na mesma régua de tempos da Chart. */
+export interface SoundingNote {
+  readonly midi: Midi;
+  readonly start: Beats;
+  readonly duration: Beats;
+}
+
 export interface ImportedPart {
   readonly id: string;
   readonly name: string;
   /** Semitons do escrito pro som real (trompete em Si♭: -2; em Dó: 0). */
   readonly transpose: number;
-  /** Alturas como escritas no arquivo. */
+  /** Tem melodia pra tocar (a pauta 1 tem nota)? Parte só de mão esquerda acompanha, mas não se toca. */
+  readonly playable: boolean;
+  /** A linha melódica, com as alturas como escritas no arquivo. */
   readonly chart: Chart;
+  /** Todas as notas da parte, em som real, ligaduras juntadas. */
+  readonly sounding: readonly SoundingNote[];
   readonly issues: readonly ImportIssue[];
 }
 
@@ -79,11 +93,23 @@ interface RawEvent {
   tieStart: boolean;
 }
 
+/** Nota de qualquer voz ou pauta (pro acompanhamento). */
+interface RawNote {
+  pos: Beats;
+  dur: Beats;
+  midi: Midi;
+  tieStart: boolean;
+  tieStop: boolean;
+}
+
 interface RawMeasure {
   /** Número impresso (pode ter letras, ex. "12a"). */
   label: string;
   implicit: boolean;
+  /** Só a voz principal (a linha que o jogador toca). */
   events: RawEvent[];
+  /** Todas as notas com altura, de todas as vozes e pautas. */
+  notes: RawNote[];
   expected: Beats;
   repeatForward: boolean;
   /** Vezes que o trecho toca ao chegar aqui (0 = sem ritornelo). */
@@ -137,6 +163,7 @@ function readPart(part: XmlElement, issues: ImportIssue[]): { measures: RawMeasu
       label,
       implicit: m.attrs.implicit === "yes",
       events: [],
+      notes: [],
       expected: 0,
       repeatForward: false,
       repeatBackward: 0,
@@ -144,6 +171,7 @@ function readPart(part: XmlElement, issues: ImportIssue[]): { measures: RawMeasu
       endingStop: false,
     };
     let pos = 0; // em divisions
+    let lastStart = 0; // começo da última nota fora de acorde (o acorde soa junto com ela)
     let lastMain: RawEvent | null = null;
 
     for (const node of m.children) {
@@ -186,8 +214,20 @@ function readPart(part: XmlElement, issues: ImportIssue[]): { measures: RawMeasu
         if (!pitchEl && !child(node, "rest")) unpitched++;
         if (read && mainVoice === null && staff === "1") mainVoice = voice;
         const isMain = staff === "1" && voice === (mainVoice ?? voice);
+        const isChord = child(node, "chord") !== undefined;
+        if (!isChord) lastStart = pos;
+        const ties = childrenNamed(node, "tie");
+        if (read) {
+          raw.notes.push({
+            pos: lastStart / state.divisions,
+            dur,
+            midi: read.midi,
+            tieStart: ties.some((t) => t.attrs.type === "start"),
+            tieStop: ties.some((t) => t.attrs.type === "stop"),
+          });
+        }
 
-        if (child(node, "chord")) {
+        if (isChord) {
           // Mesma hora da nota anterior: fica a mais aguda.
           chords++;
           if (isMain && read && lastMain && (lastMain.midi === null || read.midi > lastMain.midi)) {
@@ -197,7 +237,7 @@ function readPart(part: XmlElement, issues: ImportIssue[]): { measures: RawMeasu
           continue;
         }
         if (isMain) {
-          const tieStart = childrenNamed(node, "tie").some((t) => t.attrs.type === "start");
+          const tieStart = ties.some((t) => t.attrs.type === "start");
           lastMain = { pos: pos / state.divisions, dur, pitch: read?.pitch ?? null, midi: read?.midi ?? null, tieStart };
           raw.events.push(lastMain);
         } else if (read) {
@@ -233,8 +273,8 @@ function readPart(part: XmlElement, issues: ImportIssue[]): { measures: RawMeasu
   });
 
   if (grace > 0) issues.push({ level: "info", message: `${grace} appoggiatura(s) ficaram de fora.` });
-  if (chords > 0) issues.push({ level: "info", message: `${chords} nota(s) de acorde: fica a mais aguda de cada um.` });
-  if (otherVoices > 0) issues.push({ level: "warn", message: `${otherVoices} nota(s) de outras vozes ficaram de fora (o jogo toca uma linha).` });
+  if (chords > 0) issues.push({ level: "info", message: `${chords} nota(s) de acorde: você toca a mais aguda, o resto vai pro acompanhamento.` });
+  if (otherVoices > 0) issues.push({ level: "info", message: `${otherVoices} nota(s) de outras vozes vão pro acompanhamento (você toca uma linha).` });
   if (unpitched > 0) issues.push({ level: "warn", message: `${unpitched} nota(s) sem altura (percussão) viraram pausa.` });
 
   return {
@@ -389,6 +429,71 @@ function buildChart(
   };
 }
 
+/**
+ * Todas as notas da parte na ordem em que se toca, em som real. Ligadura junta
+ * as notas (até atravessando a barra); a mesma altura no mesmo instante em
+ * duas vozes (uníssono) toca uma vez só, a mais longa.
+ */
+function soundingNotes(raws: RawMeasure[], clean: CleanMeasure[], order: number[], transpose: number): SoundingNote[] {
+  const notes: { midi: Midi; start: Beats; duration: Beats }[] = [];
+  const open = new Map<Midi, { midi: Midi; start: Beats; duration: Beats }>();
+  const onset = new Map<string, { midi: Midi; start: Beats; duration: Beats }>();
+  let start = 0;
+  for (const source of order) {
+    for (const n of [...raws[source].notes].sort((a, b) => a.pos - b.pos)) {
+      const at = start + n.pos;
+      const tied = n.tieStop ? open.get(n.midi) : undefined;
+      if (tied && Math.abs(tied.start + tied.duration - at) < EPS) {
+        tied.duration += n.dur;
+        if (!n.tieStart) open.delete(n.midi);
+        continue;
+      }
+      const key = `${n.midi}@${at.toFixed(4)}`;
+      const unison = onset.get(key);
+      if (unison) {
+        unison.duration = Math.max(unison.duration, n.dur);
+        continue;
+      }
+      const note = { midi: n.midi + transpose, start: at, duration: n.dur };
+      notes.push(note);
+      onset.set(key, note);
+      if (n.tieStart) open.set(n.midi, note);
+      else open.delete(n.midi);
+    }
+    start += clean[source].length;
+  }
+  return notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
+}
+
+/** A parte que o jogador toca: a pedida, se der; senão a de trompete; senão a primeira tocável. */
+export function playerPart(score: ImportedScore, partId?: string): ImportedPart {
+  const playable = score.parts.filter((p) => p.playable);
+  return (
+    playable.find((p) => p.id === partId) ??
+    playable.find((p) => /tromp|trump|tpt|corn|flugel|fliscorne/i.test(p.name)) ??
+    playable[0] // importMusicXml garante pelo menos uma
+  );
+}
+
+/**
+ * O que toca junto com a parte do jogador, em som real e em ordem de tempo: as
+ * outras partes inteiras e, da parte dele, o que não é a melodia que ele toca
+ * (resto do acorde, segunda voz, mão esquerda do piano).
+ */
+export function accompanimentFor(score: ImportedScore, playerPartId: string): SoundingNote[] {
+  const at = (midi: Midi, start: Beats) => `${midi}@${start.toFixed(4)}`;
+  const notes: SoundingNote[] = [];
+  for (const part of score.parts) {
+    if (part.id !== playerPartId) {
+      notes.push(...part.sounding);
+      continue;
+    }
+    const melody = new Set(part.chart.events.flatMap((e) => (e.kind === "note" ? [at(e.midi + part.transpose, e.start)] : [])));
+    notes.push(...part.sounding.filter((n) => !melody.has(at(n.midi, n.start))));
+  }
+  return notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
+}
+
 function readTempo(root: XmlElement): number | null {
   // Busca em largura com ponteiro (shift() seria quadrático num arquivo grande).
   const queue: XmlElement[] = [root];
@@ -433,18 +538,19 @@ export function importMusicXml(source: string): ImportedScore {
   for (const part of childrenNamed(root, "part")) {
     const issues: ImportIssue[] = [];
     const { measures, state, firstKey, firstMeter } = readPart(part, issues);
-    if (!measures.some((m) => m.events.some((e) => e.pitch))) continue; // parte sem nota nenhuma
+    if (!measures.some((m) => m.notes.length > 0)) continue; // parte sem nota nenhuma
+    const playable = measures.some((m) => m.events.some((e) => e.pitch));
     const clean = cleanMeasures(measures, issues);
     const order = playOrder(measures);
     if (order.length >= MAX_UNROLLED_MEASURES) throw new MusicXmlError("As repetições desta partitura não terminam; confira os ritornelos.");
     if (order.length > measures.length) issues.push({ level: "info", message: `Repetições desdobradas: ${measures.length} compassos escritos viram ${order.length} tocados.` });
     let lastWithNote = -1;
     order.forEach((m, i) => {
-      if (clean[m].events.some((e) => e.pitch)) lastWithNote = i;
+      if (measures[m].notes.length > 0) lastWithNote = i;
     });
-    read.push({ id: part.attrs.id ?? `P${read.length + 1}`, issues, state, firstKey, firstMeter, clean, order, lastWithNote });
+    read.push({ id: part.attrs.id ?? `P${read.length + 1}`, issues, state, firstKey, firstMeter, measures, clean, order, lastWithNote, playable });
   }
-  if (read.length === 0) throw new MusicXmlError("Nenhuma parte com notas nesta partitura.");
+  if (!read.some((r) => r.playable)) throw new MusicXmlError("Nenhuma parte com notas nesta partitura.");
 
   // Compassos vazios no fim (o MuseScore cria 32 por padrão) só fariam esperar.
   // O corte vale pra partitura toda: se outra parte ainda toca, a pausa fica.
@@ -463,7 +569,15 @@ export function importMusicXml(source: string): ImportedScore {
       order,
       r.issues,
     );
-    return { id: r.id, name: names.get(r.id) ?? r.id, transpose: r.state.transpose, chart, issues: r.issues };
+    return {
+      id: r.id,
+      name: names.get(r.id) ?? r.id,
+      transpose: r.state.transpose,
+      playable: r.playable,
+      chart,
+      sounding: soundingNotes(r.measures, r.clean, order, r.state.transpose),
+      issues: r.issues,
+    };
   });
   return { title, composer, bpm, parts };
 }
