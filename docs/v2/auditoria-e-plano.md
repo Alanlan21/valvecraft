@@ -6,6 +6,27 @@
 
 ## Status
 
+### 29/11/2026 · v2 em produção e acompanhamento (passo 3)
+
+**Produção:** a v2 entrou na `main` pelo PR #2 (`0b3e580`) e está em `valvecraft.vercel.app`. A v1 ficou na tag `v1`. Saíram do ar os modos Quiz e Leitura e quatro peças da v1 (voltam depois, no motor novo).
+
+**Acompanhamento:** as outras partes da partitura importada tocam no piano junto com a do jogador.
+
+| Entrega | Commit |
+|---|---|
+| Importador lê todas as vozes (acordes, segunda voz, as duas pautas do piano) em som real | `59ef206` |
+| Piano Salamander (CC BY 3.0), agendado no relógio do áudio, barramento com compressor | `3bb4604` |
+| Peça importada toca com acompanhamento; volume no ensaio; conferência diz quem acompanha | `de5536e` |
+
+- **O que acompanha:** as outras partes inteiras e, da parte do jogador, o que não é a melodia dele (resto do acorde, segunda voz). Parte só de mão esquerda acompanha, mas não aparece como tocável.
+- **Piano sob demanda:** uma amostra a cada terça menor, de Lá1 a Dó7 (~1,5 MB), baixada no ensaio só quando a peça tem acompanhamento. Sem piano, a peça segue com o trompete sozinho.
+- **Tempo:** as notas são agendadas como o metrônomo (timer de 25 ms, 150 ms à frente). O compressor do piano olha 6 ms à frente, então a nota sai 6 ms antes pra chegar na hora.
+- **Volume** do acompanhamento no ensaio, valendo na hora (não recria a partida).
+
+Teste: coral BWV 66.6 de Bach (domínio público, corpus do music21; fica fora do repositório). Soprano no trompete e contralto, tenor e baixo no piano: 36 notas do jogador, 127 do piano, 163 sons no total, nenhum a mais. Pausa abafa o piano e a retomada volta a tocar. 180 testes.
+
+Ainda não: cifras nas peças do repertório, volume separado do trompete e do clique, dinâmica da partitura (todas as notas do piano com a mesma força).
+
 ### 27/11/2026, tarde · ligado e sopro automático
 
 Reclamação do Alan depois de tocar: uma tecla de sopro por nota pesa nas peças maiores, e o sopro automático duplicava som e jogava esquisito.
@@ -95,7 +116,7 @@ Cada commit passa sozinho em typecheck, lint e testes (conferido um por um). 127
 
 1. **Palco limpo:** feito (`9f6da94`, `7dbd83d`). Resposta ao "excesso de informação": opções só no ensaio, detalhes só no resultado, durante a partida só a pista com combo e precisão.
 2. **Músicas novas:** feito (`66c8468` a `1b4a10f`, ver 27/11). Importa MusicXML do MuseScore (o oemer gera o mesmo formato), desdobra repetições e casas, conferência antes de jogar. Faltam D.C./D.S./Coda e quiáltera desenhada de verdade.
-3. **Acompanhamento:** próximo. As outras partes da partitura tocando junto, sampler de piano, volumes separados. Prioridade do Alan.
+3. **Acompanhamento:** feito pra partitura importada (`59ef206` a `de5536e`, ver 29/11). Faltam cifras no repertório e volumes do trompete e do clique.
 4. **Prática por trechos:** começar de qualquer compasso, loop A-B, andamento que sobe sozinho, mapa de calor por compasso.
 
 #### O que ficou de fora (próximos passos, em ordem)
