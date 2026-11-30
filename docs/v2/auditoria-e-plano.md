@@ -2,7 +2,7 @@
 
 > **Base analisada (26/11/2026):** `main` em `aed2b84` (6.567 linhas TS/TSX, lidas inteiras), o WIP local não commitado de 17/05/2026 (divisão de settings, tokens `@theme`, assets da marca) e o protótipo `feat/valve-highway` (aprovado como protótipo).
 > **Escopo:** conceitos, arquitetura, pedagogia e game design. Visual fica no nível de direção: a identidade (dourado, superfícies escuras, logo das válvulas) já existe e é mantida.
-> **Natureza:** começou como plano. Depois do primeiro teste virou reconstrução do zero no branch `v2` (ver Status). A `main` continua intocada.
+> **Natureza:** começou como plano. Depois do primeiro teste virou reconstrução do zero no branch `v2` (ver Status). Em 29/11 a v2 entrou na `main` e foi pra produção; a v1 está na tag `v1`.
 
 ## Status
 
