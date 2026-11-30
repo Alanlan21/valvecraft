@@ -1,6 +1,7 @@
 /**
  * Áudio do jogo, só com Web Audio nativo: um AudioContext (fonte da verdade do
- * tempo), um sampler de trompete e o clique do metrônomo.
+ * tempo), um sampler de trompete, um de piano (acompanhamento) e o clique do
+ * metrônomo, cada um no seu barramento de volume.
  *
  * Antes o sampler era do Tone.js, mas no Firefox ele recusa um AudioContext
  * nativo ("param must be an AudioParam") e o carregamento travava pra sempre.
@@ -24,9 +25,21 @@ const TRUMPET_SAMPLES: ReadonlyArray<readonly [Midi, string]> = [
   [84, "C6.mp3"],
 ];
 
+/** Piano em altura real, uma amostra a cada terça menor (Salamander, ver CREDITS.md). */
+const PIANO_SAMPLES: ReadonlyArray<readonly [Midi, string]> = [
+  "A1", "C2", "Ds2", "Fs2", "A2", "C3", "Ds3", "Fs3", "A3", "C4", "Ds4",
+  "Fs4", "A4", "C5", "Ds5", "Fs5", "A5", "C6", "Ds6", "Fs6", "A6", "C7",
+].map((name) => [noteMidi(name), `${name}.mp3`] as const);
+
 /** Volume geral do trompete (-4 dB) e quanto a nota leva pra sumir ao soltar. */
 const MASTER_GAIN = 10 ** (-4 / 20);
 const RELEASE_S = 0.18;
+/** Piano atrás do trompete; acorde de várias notas não pode estourar. */
+const PIANO_BUS_GAIN = 10 ** (-6 / 20);
+const PIANO_NOTE_GAIN = 0.32;
+const PIANO_RELEASE_S = 0.35;
+/** O compressor do piano olha 6 ms à frente (Chrome e Firefox): a nota sai antes pra chegar na hora. */
+const COMPRESSOR_LOOKAHEAD_S = 0.006;
 /** Se o download das amostras empacar, o jogo segue sem elas depois disso. */
 const LOAD_TIMEOUT_MS = 15_000;
 /** Quanto esperar o navegador liberar o áudio antes de jogar sem som. */
@@ -43,9 +56,13 @@ class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private clickBus: GainNode | null = null;
+  private pianoBus: GainNode | null = null;
   private buffers = new Map<Midi, AudioBuffer>();
+  private pianoBuffers = new Map<Midi, AudioBuffer>();
   private loading: Promise<AudioStatus> | null = null;
+  private pianoLoading: Promise<AudioStatus> | null = null;
   private voice: Voice | null = null;
+  private accompanimentVolume = 1;
 
   /**
    * Cria o contexto e carrega as amostras (uma vez só). Nunca rejeita: se as
@@ -68,6 +85,18 @@ class AudioEngine {
     this.clickBus.gain.value = 0.5;
     this.clickBus.connect(ctx.destination);
 
+    // Piano: volume próprio e um compressor que segura acorde grande sem estourar.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 6;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.2;
+    limiter.connect(ctx.destination);
+    this.pianoBus = ctx.createGain();
+    this.pianoBus.gain.value = PIANO_BUS_GAIN * this.accompanimentVolume;
+    this.pianoBus.connect(limiter);
+
     try {
       await withTimeout(this.loadSamples(ctx), LOAD_TIMEOUT_MS);
       return { ok: true };
@@ -78,15 +107,27 @@ class AudioEngine {
   }
 
   private async loadSamples(ctx: AudioContext): Promise<void> {
-    const base = `${import.meta.env.BASE_URL}samples/trumpet/`;
-    const loaded = await Promise.all(
-      TRUMPET_SAMPLES.map(async ([midi, file]) => {
-        const response = await fetch(base + file);
-        if (!response.ok) throw new Error(`${file} respondeu ${response.status}`);
-        return [midi, await ctx.decodeAudioData(await response.arrayBuffer())] as const;
-      }),
-    );
-    this.buffers = new Map(loaded);
+    this.buffers = await fetchSamples(ctx, "trumpet", TRUMPET_SAMPLES);
+  }
+
+  /**
+   * Piano do acompanhamento, baixado só quando uma peça precisa (~1,5 MB).
+   * Nunca rejeita: sem piano, o jogo segue com o trompete sozinho.
+   */
+  loadPiano(): Promise<AudioStatus> {
+    this.pianoLoading ??= (async (): Promise<AudioStatus> => {
+      await this.load();
+      if (!this.ctx) return { ok: false, reason: "sem áudio" };
+      try {
+        this.pianoBuffers = await withTimeout(fetchSamples(this.ctx, "piano", PIANO_SAMPLES), LOAD_TIMEOUT_MS);
+        return { ok: true };
+      } catch (error) {
+        console.error("Valvecraft: amostras de piano não carregaram", error);
+        this.pianoLoading = null; // deixa tentar de novo na próxima peça
+        return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+      }
+    })();
+    return this.pianoLoading;
   }
 
   /**
@@ -165,6 +206,73 @@ class AudioEngine {
   setClickVolume(value: number): void {
     if (this.clickBus) this.clickBus.gain.value = value;
   }
+
+  /** 0 a 1. Vale na hora, até no meio da música. */
+  setAccompanimentVolume(value: number): void {
+    this.accompanimentVolume = value;
+    if (this.pianoBus) this.pianoBus.gain.setTargetAtTime(PIANO_BUS_GAIN * value, this.pianoBus.context.currentTime, 0.02);
+  }
+
+  /**
+   * Nota de piano agendada no relógio do áudio (altura real), várias ao mesmo
+   * tempo. Devolve como cortar a nota (pausa, recomeço), ou null sem piano.
+   */
+  pianoNote(atContextTime: number, concert: Midi, durationS: number, velocity = 0.7): (() => void) | null {
+    const ctx = this.ctx;
+    if (!ctx || !this.pianoBus || this.pianoBuffers.size === 0) return null;
+    const at = Math.max(ctx.currentTime, atContextTime - COMPRESSOR_LOOKAHEAD_S);
+    const [sampleMidi, buffer] = nearest(this.pianoBuffers, concert);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = 2 ** ((concert - sampleMidi) / 12);
+
+    // Ataque curto, sustenta o que a amostra der e abafa no fim da duração (o abafador).
+    const gain = ctx.createGain();
+    const peak = PIANO_NOTE_GAIN * velocity;
+    const end = at + Math.max(0.05, durationS);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(peak, at + 0.002);
+    gain.gain.setValueAtTime(peak, end);
+    gain.gain.setTargetAtTime(0, end, PIANO_RELEASE_S / 4);
+    source.connect(gain).connect(this.pianoBus);
+    source.start(at);
+    source.stop(end + PIANO_RELEASE_S + 0.1);
+    source.onended = () => gain.disconnect();
+
+    return () => {
+      const now = ctx.currentTime;
+      try {
+        if (now < at) {
+          source.stop(); // ainda nem começou: não toca
+          return;
+        }
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(0, now, 0.02);
+        source.stop(now + 0.12);
+      } catch {
+        // Já tinha acabado.
+      }
+    };
+  }
+}
+
+/** "Ds4" → 63. Nome de arquivo com "s" no lugar de sustenido. */
+function noteMidi(name: string): Midi {
+  const [, letter, sharp, octave] = /^([A-G])(s?)(\d)$/.exec(name)!;
+  const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[letter as "C"];
+  return 12 * (Number(octave) + 1) + base + (sharp ? 1 : 0);
+}
+
+async function fetchSamples(ctx: AudioContext, folder: string, files: ReadonlyArray<readonly [Midi, string]>): Promise<Map<Midi, AudioBuffer>> {
+  const base = `${import.meta.env.BASE_URL}samples/${folder}/`;
+  const loaded = await Promise.all(
+    files.map(async ([midi, file]) => {
+      const response = await fetch(base + file);
+      if (!response.ok) throw new Error(`${folder}/${file} respondeu ${response.status}`);
+      return [midi, await ctx.decodeAudioData(await response.arrayBuffer())] as const;
+    }),
+  );
+  return new Map(loaded);
 }
 
 /** A amostra de MIDI mais perto do pedido (o mapa nunca está vazio aqui). */
