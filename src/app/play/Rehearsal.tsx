@@ -22,11 +22,13 @@ interface Props {
   partials: readonly number[];
   best: Best | undefined;
   audio: AudioStatus | null;
+  /** A peça tem acompanhamento (outras partes da partitura)? */
+  accompanied: boolean;
   onStart: () => void;
 }
 
-export function Rehearsal({ level, chart, midis, partials, best, audio, onStart }: Props) {
-  const { speed, metronome, showNames, autoArticulation, nomenclature, seenIntro, update } = useStore();
+export function Rehearsal({ level, chart, midis, partials, best, audio, accompanied, onStart }: Props) {
+  const { speed, metronome, showNames, autoArticulation, nomenclature, seenIntro, accompanimentVolume, update } = useStore();
   const [howOpen, setHowOpen] = useState(!seenIntro);
   const name = (midi: Midi) => noteName(defaultSpelling(midi), { nomenclature, withOctave: true });
 
@@ -73,6 +75,25 @@ export function Rehearsal({ level, chart, midis, partials, best, audio, onStart 
             { value: "desligado", label: "Desligado" },
           ]}
         />
+        {accompanied && (
+          <label className="block py-1">
+            <span className="flex justify-between text-[15px] text-cream">
+              Acompanhamento
+              <span className="tabular-nums text-muted">
+                {accompanimentVolume === 0 ? "desligado" : `${Math.round(accompanimentVolume * 100)}%`}
+              </span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={10}
+              value={Math.round(accompanimentVolume * 100)}
+              onChange={(e) => update({ accompanimentVolume: Number(e.target.value) / 100 })}
+              className="mt-2 w-full accent-[var(--color-brass)]"
+            />
+          </label>
+        )}
         <Toggle label="Nomes na pauta" checked={showNames} onChange={(value) => update({ showNames: value })} />
         <Toggle
           label="Sopro automático"

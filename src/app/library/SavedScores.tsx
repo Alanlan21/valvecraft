@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { importMusicXml, MusicXmlError, playableChart, XmlError, type ImportedScore } from "../../core/chart";
+import { importMusicXml, MusicXmlError, playableChart, playerPart, XmlError, type ImportedScore } from "../../core/chart";
 import { defaultSpelling, INSTRUMENTS, noteName } from "../../core/music";
 import { readScoreFile, ScoreFileError } from "../../io/scoreFile";
 import { deleteScore, getScore, listScores, newScoreId, saveScore, type SavedScore } from "../../io/scores";
@@ -108,7 +108,7 @@ export function SavedScores({ catalog }: { catalog: ReactNode }) {
   async function confirm(choice: ReviewChoice) {
     if (!review) return;
     const instrument = INSTRUMENTS[instrumentId];
-    const part = review.score.parts.find((p) => p.id === choice.partId) ?? review.score.parts[0];
+    const part = playerPart(review.score, choice.partId);
     const composer = review.mode === "new" ? review.score.composer : review.meta.composer;
     const summary = scoreSummary(playableChart(part, instrument, { ...choice, composer }).chart, instrument);
     const meta: SavedScore =

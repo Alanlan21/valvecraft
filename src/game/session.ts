@@ -6,10 +6,11 @@
  * - desenho e metrônomo: clock.nowMs() (o que está soando);
  * - entrada e juiz: clock.inputMs() (com a calibração do jogador).
  */
+import { Accompanist, type PlannedNote } from "../audio/accompanist";
 import { audio } from "../audio/engine";
 import { AudioClock } from "../audio/clock";
 import { Metronome, type ClickPlan } from "../audio/metronome";
-import { measureLength, playNotes, type Chart, type PlayNote } from "../core/chart";
+import { measureLength, playNotes, type Chart, type PlayNote, type SoundingNote } from "../core/chart";
 import {
   breathPlan,
   DEFAULT_WINDOWS,
@@ -53,6 +54,8 @@ export interface SessionOptions {
   /** Sopro automático: o jogo dá o ar e a língua; o jogador só dedilha. */
   readonly autoArticulation: boolean;
   readonly latencyMs: number;
+  /** Notas do acompanhamento (piano), em som real e em tempos da Chart. */
+  readonly accompaniment?: readonly SoundingNote[];
 }
 
 export interface SessionCallbacks {
@@ -76,6 +79,8 @@ export class GameSession {
   private keeper!: ScoreKeeper;
   private clock: AudioClock | null = null;
   private metronome: Metronome | null = null;
+  private readonly backing: PlannedNote[];
+  private accompanist: Accompanist | null = null;
   private nextIndex = 0;
   private raf = 0;
   private phaseValue: SessionPhase = "ready";
@@ -110,6 +115,10 @@ export class GameSession {
     const bar = measureLength(this.chart.meter);
     this.countInBeats = bar + (this.chart.pickup > 0 ? bar - this.chart.pickup : 0);
     this.endMs = this.tl.toMs(this.chart.totalBeats);
+    this.backing = (options.accompaniment ?? []).map((n) => {
+      const startMs = this.tl.toMs(n.start);
+      return { midi: n.midi, startMs, durationMs: this.tl.toMs(n.start + n.duration) - startMs };
+    });
 
     this.field.setChart(this.fieldNotes, this.buildBeats(), this.tl.msPerBeat);
     this.field.setBreathLabel(options.autoArticulation);
@@ -131,9 +140,12 @@ export class GameSession {
   async start(): Promise<void> {
     const sound = await audio.unlock();
     this.callbacks.onSound?.(sound);
+    // Piano só pra peça com acompanhamento; sem ele, a peça segue com o trompete sozinho.
+    const piano = sound && this.backing.length > 0 && (await audio.loadPiano()).ok;
     // Recomeçar no meio da partida (R): metrônomo e nota da rodada anterior param
     // aqui, depois do await, pra dois "começar" seguidos não deixarem dois metrônomos.
     this.metronome?.stop();
+    this.accompanist?.stop();
     audio.noteOff();
     this.stopLoop();
     this.reset();
@@ -149,6 +161,8 @@ export class GameSession {
         )
       : null;
     this.metronome?.start();
+    this.accompanist = piano ? new Accompanist(this.clock, this.backing) : null;
+    this.accompanist?.start();
     this.setPhase("countin");
     this.loop();
   }
@@ -157,6 +171,7 @@ export class GameSession {
     if (this.phaseValue !== "countin" && this.phaseValue !== "playing") return;
     this.clock?.pause();
     this.metronome?.stop();
+    this.accompanist?.stop();
     audio.noteOff();
     this.stopLoop();
     this.setPhase("paused");
@@ -167,6 +182,7 @@ export class GameSession {
     // Volta um compasso, pra dar tempo de se situar.
     this.clock.resume(this.tl.toMs(measureLength(this.chart.meter)));
     this.metronome?.start();
+    this.accompanist?.start();
     this.setPhase(this.clock.nowMs() < 0 ? "countin" : "playing");
     this.loop();
   }
@@ -176,6 +192,8 @@ export class GameSession {
     this.stopLoop();
     this.metronome?.stop();
     this.metronome = null;
+    this.accompanist?.stop();
+    this.accompanist = null;
     audio.noteOff();
     this.clock = null;
     this.reset();
@@ -187,6 +205,7 @@ export class GameSession {
   dispose(): void {
     this.stopLoop();
     this.metronome?.stop();
+    this.accompanist?.stop();
     audio.noteOff();
   }
 
@@ -352,6 +371,7 @@ export class GameSession {
   private finish(): void {
     this.stopLoop();
     this.metronome?.stop();
+    this.accompanist?.ring();
     audio.noteOff();
     this.setPhase("finished");
   }

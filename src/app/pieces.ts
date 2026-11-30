@@ -5,7 +5,18 @@
  * importada sabe o som real e vira a escrita do instrumento do jogador.
  * (As do catálogo já são escritas pra trompete e não mudam.)
  */
-import { chartOf, importMusicXml, playableChart, playNotes, type Chart, type ImportedScore, type Song } from "../core/chart";
+import {
+  accompanimentFor,
+  chartOf,
+  importMusicXml,
+  playableChart,
+  playerPart,
+  playNotes,
+  type Chart,
+  type ImportedScore,
+  type SoundingNote,
+  type Song,
+} from "../core/chart";
 import type { Instrument } from "../core/music";
 import { getScore, type SavedScore } from "../io/scores";
 
@@ -13,6 +24,8 @@ export interface Piece {
   readonly id: string;
   /** Só o catálogo tem nível. */
   readonly level?: 1 | 2 | 3;
+  /** O que toca junto, em som real, na régua de tempos da Chart (vazio: trompete sozinho). */
+  readonly accompaniment: readonly SoundingNote[];
   chartFor(instrument: Instrument): Chart;
 }
 
@@ -22,7 +35,7 @@ const catalog = new Map<string, Piece>();
 export function catalogPiece(song: Song): Piece {
   let piece = catalog.get(song.id);
   if (!piece) {
-    piece = { id: song.id, level: song.level, chartFor: () => chartOf(song) };
+    piece = { id: song.id, level: song.level, accompaniment: [], chartFor: () => chartOf(song) };
     catalog.set(song.id, piece);
   }
   return piece;
@@ -30,10 +43,12 @@ export function catalogPiece(song: Song): Piece {
 
 /** A parte escolhida da partitura, com as escolhas salvas, uma Chart por trompete. */
 export function importedPiece(meta: SavedScore, score: ImportedScore): Piece {
-  const part = score.parts.find((p) => p.id === meta.partId) ?? score.parts[0];
+  const part = playerPart(score, meta.partId);
   const charts = new Map<string, Chart>();
   return {
     id: meta.id,
+    // Não depende do trompete: o acompanhamento já está em som real.
+    accompaniment: accompanimentFor(score, part.id),
     chartFor(instrument) {
       let chart = charts.get(instrument.id);
       if (!chart) {

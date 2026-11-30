@@ -4,7 +4,7 @@
  * Serve também pra ajustar uma partitura já salva.
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { DEFAULT_IMPORT_BPM, playableChart, playNotes, suggestOctave, type ImportedPart, type ImportedScore } from "../../core/chart";
+import { accompanimentFor, DEFAULT_IMPORT_BPM, playableChart, playerPart, playNotes, suggestOctave, type ImportedScore } from "../../core/chart";
 import { defaultSpelling, INSTRUMENTS, noteName } from "../../core/music";
 import { titleFromFile } from "../../io/scoreFile";
 import { useStore } from "../store";
@@ -29,10 +29,9 @@ interface Props {
 const MIN_BPM = 30;
 const MAX_BPM = 300;
 
-/** Parte de trompete primeiro; senão, a primeira da partitura. */
-function defaultPart(score: ImportedScore): ImportedPart {
-  return score.parts.find((p) => /tromp|trump|tpt|corn|flugel|fliscorne/i.test(p.name)) ?? score.parts[0];
-}
+/** "A", "A e B", "A, B e C". */
+const joinNames = (names: readonly string[]) =>
+  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 
 const octaveLabel = (octave: number) =>
   octave === 0 ? "Como está" : `${Math.abs(octave)} ${octave < 0 ? "abaixo" : "acima"}`;
@@ -45,8 +44,9 @@ export function ImportReview({ fileName, score, initial, onCancel, onConfirm }: 
   const bpmId = useId();
 
   const [title, setTitle] = useState(initial?.title ?? score.title ?? titleFromFile(fileName));
-  const [partId, setPartId] = useState(() => initial?.partId ?? defaultPart(score).id);
-  const part = score.parts.find((p) => p.id === partId) ?? score.parts[0];
+  const [partId, setPartId] = useState(() => playerPart(score, initial?.partId).id);
+  const part = playerPart(score, partId);
+  const playable = score.parts.filter((p) => p.playable);
   const [bpmText, setBpmText] = useState(String(initial?.bpm ?? score.bpm ?? DEFAULT_IMPORT_BPM));
   const [octave, setOctave] = useState(() => initial?.octave ?? suggestOctave(part, instrument));
 
@@ -59,6 +59,14 @@ export function ImportReview({ fileName, score, initial, onCancel, onConfirm }: 
   const midis = useMemo(() => playNotes(chart).map((n) => n.midi), [chart]);
   const name = (midi: number) => noteName(defaultSpelling(midi), { nomenclature, withOctave: true });
   const warnings = part.issues.filter((i) => i.level === "warn");
+  // Quem toca junto: as outras partes e, da tua, o que não é a melodia.
+  const backing = useMemo(() => {
+    const others = score.parts.filter((p) => p.id !== part.id);
+    const fromOthers = others.reduce((total, p) => total + p.sounding.length, 0);
+    const ownRest = accompanimentFor(score, part.id).length > fromOthers;
+    const who = [...others.map((p) => p.name), ...(ownRest ? ["o resto da tua parte"] : [])];
+    return who.length > 0 ? `No acompanhamento: ${joinNames(who)}.` : null;
+  }, [score, part]);
   const octaves = [...new Set([-1, 0, 1, octave])].sort((a, b) => a - b);
 
   useEffect(() => {
@@ -107,19 +115,19 @@ export function ImportReview({ fileName, score, initial, onCancel, onConfirm }: 
             />
           </label>
 
-          {score.parts.length > 1 && (
+          {playable.length > 1 && (
             <label className="block">
               <span className="text-[15px]">Parte</span>
               <select
                 value={part.id}
                 onChange={(e) => {
-                  const next = score.parts.find((p) => p.id === e.target.value) ?? part;
+                  const next = playerPart(score, e.target.value);
                   setPartId(next.id);
                   setOctave(suggestOctave(next, instrument));
                 }}
                 className="mt-2 w-full rounded-lg border border-line bg-lane px-3 py-2 text-[15px] text-cream outline-none focus:border-brass"
               >
-                {score.parts.map((p) => (
+                {playable.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
@@ -178,6 +186,8 @@ export function ImportReview({ fileName, score, initial, onCancel, onConfirm }: 
           {chart.measures.length} compassos, {midis.length} notas, {chart.meter.beats}/{chart.meter.unit}, de{" "}
           {name(Math.min(...midis))} a {name(Math.max(...midis))}
         </p>
+
+        {backing && <p className="mt-1.5 text-[13px] leading-snug text-muted">{backing}</p>}
 
         {part.issues.length > 0 && (
           <details className="group mt-3 text-[13px]">
